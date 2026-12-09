@@ -53,6 +53,8 @@ in
     squeekboard
     gnome-console
     gnome-text-editor
+    gnome-calculator
+    firefox
     mesa-demos
     vulkan-tools
   ];
@@ -76,6 +78,9 @@ in
     # Phosh shows the OSK for text fields only with this on.
     settings."org/gnome/desktop/a11y/applications".screen-keyboard-enabled = true;
   }];
+
+  # BCM4389 Bluetooth (hci0 comes up with btbcm patchram_nowait=1, nixos/hardware.nix).
+  hardware.bluetooth.enable = true;
 
   # Battery level and charging state for Phosh's status bar and gsd-power.
   services.upower.enable = true;
