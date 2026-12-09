@@ -60,13 +60,13 @@ in
   }) files);
 
   # Display: the DSI host may send DCS to the panel (brightness 0x51; proven in Omamobile's
-  # DISPLAY-PLAN D2). Screen off stops DECON's frames but leaves the panel powered (screen_off=1):
-  # their screen_off=2 adds display off + sleep in + reset + regulators off, i.e. a full power
-  # down, which flashes an orange/blue band at the bottom for 2-4 frames. Android doesn't power
-  # the panel down on a normal blank either.
+  # DISPLAY-PLAN D2). Screen off: stop DECON's frames and sleep the panel (screen_off=2). Their
+  # panel driver also held it in reset and removed its supplies, a full power-down that flashed an
+  # orange/blue band at the bottom for 2-4 frames; ours (patches/panel, soft_sleep) waits a frame
+  # after display off and keeps the supplies, as Android does on a normal blank.
   boot.extraModprobeConfig = ''
     options gs_dsim_cmd allow_tx=1
-    options gs_decon screen_off=1
+    options gs_decon screen_off=2
   '';
 
   services.udev.extraRules = ''

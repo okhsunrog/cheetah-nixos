@@ -41,9 +41,14 @@
         kernel = kernel738; inherit initramfs omamobile;
       };
 
+      panelModule738 = cross.callPackage ./pkgs/panel-module.nix { kernel = kernel738; };
+
       mkSystem = kernel: nixpkgs.lib.nixosSystem {
         system = "aarch64-linux";
-        specialArgs = { inherit kernel omamobile; };
+        specialArgs = {
+          inherit kernel omamobile;
+          extraKernelModules = nixpkgs.lib.optional (kernel == kernel738) panelModule738;
+        };
         modules = [ ./nixos/configuration.nix ];
       };
       # Default: the 7.3.8 rebase (booted 2026-12-09); rc6 kept as cheetah-rc6.
@@ -53,6 +58,7 @@
         inherit initramfs;
         kernel = kernel738;
         bootImages = bootImages738;
+        panelModule = panelModule738;
         kernel-rc6 = kernel;
         bootImages-rc6 = bootImages;
         kernelConfig = kernel.configfile;

@@ -1,7 +1,7 @@
 # NixOS on cheetah, booted by our initramfs (pkgs/initramfs.nix): it mounts the ext4 labelled
 # nixos on the `linux` partition and execs /nix/var/nix/profiles/system/init.
 # So NixOS builds no initrd and installs no boot loader; boot images come from the flake.
-{ config, lib, pkgs, modulesPath, kernel, ... }:
+{ config, lib, pkgs, modulesPath, kernel, extraKernelModules ? [ ], ... }:
 
 let
   keys = lib.splitString "\n" (lib.removeSuffix "\n" (builtins.readFile ../keys/authorized_keys));
@@ -14,6 +14,8 @@ in
 
   # --- Kernel and boot ---
   boot.kernelPackages = pkgs.linuxPackagesFor kernel;
+  # Out-of-tree builds of in-tree drivers being worked on (pkgs/panel-module.nix), cross-built.
+  boot.extraModulePackages = extraKernelModules;
   boot.initrd.enable = false;
   boot.loader.grub.enable = false;
   boot.loader.initScript.enable = false;
