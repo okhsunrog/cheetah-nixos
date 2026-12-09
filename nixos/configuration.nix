@@ -50,7 +50,9 @@ in
   systemd.network.networks."10-usb0" = {
     matchConfig.Name = "usb0";
     address = [ "172.16.42.1/24" ];
-    gateway = [ "172.16.42.2" ];
+    # Internet through the laptop only when nothing better is up (Wi-Fi via NetworkManager has
+    # metric 600).
+    routes = [ { Gateway = "172.16.42.2"; Metric = 2000; } ];
     dns = [ "1.1.1.1" "9.9.9.9" ];
     # The host forwards through its VPN (floppa0, MTU 1280) and PMTU discovery doesn't make it back:
     # anything bigger than 1280 is dropped silently (TLS to cache.nixos.org hung).
@@ -71,6 +73,14 @@ in
     openssh.authorizedKeys.keys = keys;
   };
   security.sudo.wheelNeedsPassword = false;
+  # No passwords on this development phone: polkit allows the owner everything without asking
+  # (NetworkManager's "modify system settings" prompt for Wi-Fi asked for a password that doesn't
+  # exist), as sudo does.
+  security.polkit.extraConfig = ''
+    polkit.addRule(function(action, subject) {
+      if (subject.user == "okhsunrog") return polkit.Result.YES;
+    });
+  '';
 
   systemd.services."serial-getty@ttyGS0" = {
     enable = true;
