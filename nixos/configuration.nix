@@ -7,7 +7,7 @@ let
   keys = lib.splitString "\n" (lib.removeSuffix "\n" (builtins.readFile ../keys/authorized_keys));
 in
 {
-  imports = [ ./rootfs-image.nix ];
+  imports = [ ./rootfs-image.nix ./boot-success.nix ./hardware.nix ];
 
   system.stateVersion = "26.05";
   nixpkgs.hostPlatform = "aarch64-linux";
@@ -20,6 +20,18 @@ in
   # bootargs live in the DTB (pkgs/boot-images.nix); this only documents what stage 2 sees.
   boot.kernelParams = [ ];
   hardware.enableRedistributableFirmware = false;
+  hardware.firmware = [ (pkgs.callPackage ../pkgs/firmware.nix { }) ];
+  # The kernel has no FW_LOADER_COMPRESS: keep the files uncompressed.
+  hardware.firmwareCompression = "none";
+  nixpkgs.config.allowUnfreePredicate = pkg:
+    builtins.elem (lib.getName pkg) [ "linux-firmware" "cheetah-vendor-firmware-cp4a.tar" ];
+  # gs-decon takes the panel over from simpledrm and draws nothing until a KMS client commits;
+  # fbdev=1 gives it the text console (Omamobile leaves it off: Plymouth/Hyprland start at once).
+  boot.extraModprobeConfig = ''
+    options gs_decon fbdev=1
+  '';
+  # The panel's backlight refuses writes from systemd-backlight (EPERM); nothing to restore.
+  systemd.suppressedSystemUnits = [ "systemd-backlight@.service" ];
 
   fileSystems."/" = {
     device = "/dev/disk/by-label/omamobile-root";

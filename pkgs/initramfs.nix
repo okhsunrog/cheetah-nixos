@@ -24,16 +24,23 @@ let
     installPhase = "install -Dm755 -t $out/bin devmem reboot-to";
   };
 
-  # Their init, three changes: root on `linux` (not Android's userdata), the guard's allowlist
-  # may name `linux`, and the handover goes to NixOS stage 2.
+  # Their init, four changes: root on `linux` (not Android's userdata), the guard's allowlist
+  # may name `linux`, the handover goes to NixOS stage 2, and the "is there a system" check
+  # runs inside the new root: the profile links are absolute (/nix/store/...), so testing
+  # /newroot/nix/var/nix/profiles/system/init from the initramfs resolves them wrongly.
   init = runCommand "omamobile-init-nixos" { } ''
     sed -e 's/userdata/linux/g' \
+        -e 's|\[ ! -x /newroot/usr/lib/systemd/systemd \]|! chroot /newroot /nix/var/nix/profiles/system/sw/bin/test -x /nix/var/nix/profiles/system/init|' \
+        -e 's|no systemd on|no NixOS system on|' \
+        -e 's|Arch Linux|NixOS|g' \
         -e 's|/usr/lib/systemd/systemd|/nix/var/nix/profiles/system/init|g' \
         ${omamobile}/initramfs/init > $out
     grep -q 'dtbo_b|linux) ;;' $out
     grep -q 'PARTNAME=linux' $out
     [ "$(grep -c 'exec switch_root /newroot /nix/var/nix/profiles/system/init' $out)" = 2 ]
+    [ "$(grep -c 'if ! chroot /newroot /nix/var/nix/profiles/system/sw/bin/test -x /nix/var/nix/profiles/system/init; then' $out)" = 2 ]
     ! grep -q '/usr/lib/systemd' $out
+    ! grep -q -- '-x /newroot/' $out
     chmod 755 $out
   '';
 in
