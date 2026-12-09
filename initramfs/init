@@ -569,8 +569,8 @@ boot_arch() {
   [ "$(cat /sys/block/sda/${dev#/dev/}/ro)" = 0 ] || { say "root: linux is read-only"; return 1; }
   # Strict identification is opt-in: old hand-installed roots may be unlabelled.
   # The descriptor packs this file only when it requests the root protection.
-  if [ -e /etc/nixos-label ]; then
-    label=$(cat /etc/nixos-label)
+  if [ -e /etc/cheetah/root-label ]; then
+    label=$(cat /etc/cheetah/root-label)
     [ "$label" = nixos ] || { say "root: invalid root-label policy"; return 1; }
     info=$(dumpe2fs -h "$dev" 2>/dev/null) || { say "root: linux is not an ext4 root"; return 1; }
     [ "$(echo "$info" | sed -n 's/^Filesystem volume name: *//p')" = "$label" ] || {
@@ -580,7 +580,7 @@ boot_arch() {
   mkdir -p /newroot
   check=0
   e2fsck -p "$dev" >/dev/null 2>&1 || check=$?
-  if [ -e /etc/nixos-label ]; then
+  if [ -e /etc/cheetah/root-label ]; then
     case $check in
       0|1) ;;
       *) say "root: root check failed (status $check); staying in the initramfs"; return 1 ;;
@@ -588,14 +588,14 @@ boot_arch() {
   fi
   # Keep the development filesystem at its image size until persistent boot
   # works. Growth can be done later from the installed system.
-  if [ "$(cat /etc/nixos-mode 2>/dev/null)" != persistent-development ]; then
+  if [ "$(cat /etc/cheetah/root-mode 2>/dev/null)" != persistent-development ]; then
     grow_root "$dev"
   fi
   mount -t ext4 -o rw,relatime "$dev" /newroot || { say "root: cannot mount $dev"; return 1; }
   if ! chroot /newroot /nix/var/nix/profiles/system/sw/bin/test -x /nix/var/nix/profiles/system/init; then
     say "root: no NixOS system on $dev"; umount /newroot; return 1
   fi
-  if [ "$(cat /etc/nixos-mode 2>/dev/null)" = persistent-development ]; then
+  if [ "$(cat /etc/cheetah/root-mode 2>/dev/null)" = persistent-development ]; then
     # A failed development boot returns to the USB rescue environment after
     # reset. The installed SSH-ready service clears this marker on success.
     local pending=/newroot/var/lib/cheetah/boot-pending
@@ -617,7 +617,7 @@ boot_arch() {
     umount /newroot
     return 1
   fi
-  if [ "$(cat /etc/nixos-mode 2>/dev/null)" = persistent-development ]; then
+  if [ "$(cat /etc/cheetah/root-mode 2>/dev/null)" = persistent-development ]; then
     # Record an attempted handover only after the final guard passes. A guard
     # refusal must not be reported as a root that failed to reach SSH next boot.
     mkdir -p /newroot/var/lib/cheetah || { umount /newroot; return 1; }
@@ -638,11 +638,11 @@ boot_arch() {
 # A descriptor selects development handover explicitly. An unknown mode never
 # falls through into linux. No mode file preserves the existing boot path.
 boot_root() {
-  if [ ! -e /etc/nixos-mode ]; then
+  if [ ! -e /etc/cheetah/root-mode ]; then
     boot_arch
     return $?
   fi
-  case "$(cat /etc/nixos-mode)" in
+  case "$(cat /etc/cheetah/root-mode)" in
     persistent-development) boot_arch ;;
     ram-rescue) say "root: RAM rescue selected"; return 1 ;;
     *) say "root: unknown root mode; holding in RAM"; return 1 ;;

@@ -6,7 +6,7 @@
 , rootMode ? "persistent-development"
   # Crash (so ABL counts a failed boot) when no USB host configures the gadget within ~65 s.
   # Useful only while the slot isn't marked successful; otherwise it can only panic-loop.
-, usbRecovery ? true
+, usbRecovery ? false
 }:
 
 let
