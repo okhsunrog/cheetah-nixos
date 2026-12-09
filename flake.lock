@@ -1,12 +1,96 @@
 {
   "nodes": {
+    "bun2nix": {
+      "inputs": {
+        "flake-parts": "flake-parts",
+        "nixpkgs": [
+          "floppa-vpn",
+          "nixpkgs"
+        ],
+        "systems": "systems",
+        "treefmt-nix": "treefmt-nix"
+      },
+      "locked": {
+        "lastModified": 1784665499,
+        "narHash": "sha256-9BMxlTxCCDAeoNLtb1a/st7udtTIJep+wpUzquA29VU=",
+        "owner": "nix-community",
+        "repo": "bun2nix",
+        "rev": "0f2a1f0b6f42cebe3b149bf62d38754c5e0e9729",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "repo": "bun2nix",
+        "type": "github"
+      }
+    },
+    "crane": {
+      "locked": {
+        "lastModified": 1792350552,
+        "narHash": "sha256-292lvpvxTGKryKxh3/3tcIVi85CwYGdl4oOi113Sob8=",
+        "owner": "ipetkov",
+        "repo": "crane",
+        "rev": "e675a36b7377bebe41d548388a2501cbb16d380d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ipetkov",
+        "repo": "crane",
+        "type": "github"
+      }
+    },
+    "flake-parts": {
+      "inputs": {
+        "nixpkgs-lib": [
+          "floppa-vpn",
+          "bun2nix",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1782949081,
+        "narHash": "sha256-vp6Y/Grm98ESt6ceOkWiHWyZRDV3J1RID4w+6NWK9yA=",
+        "owner": "hercules-ci",
+        "repo": "flake-parts",
+        "rev": "17c9d6cdfc60c64f4ee8d306f9bc0b4ccb51481e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "hercules-ci",
+        "repo": "flake-parts",
+        "type": "github"
+      }
+    },
+    "floppa-vpn": {
+      "inputs": {
+        "bun2nix": "bun2nix",
+        "crane": "crane",
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "rust-overlay": "rust-overlay"
+      },
+      "locked": {
+        "lastModified": 1796588094,
+        "narHash": "sha256-XctH3zhBDz+3m7HBXjBesdKovi0+uz/+pibxR4fcSdc=",
+        "ref": "refs/heads/main",
+        "rev": "7f1c4076279de2ef6a6dd1e5f2e8afc5e6e0abba",
+        "revCount": 817,
+        "type": "git",
+        "url": "file:///home/okhsunrog/code/floppa-vpn"
+      },
+      "original": {
+        "type": "git",
+        "url": "file:///home/okhsunrog/code/floppa-vpn"
+      }
+    },
     "linux-cheetah-738": {
       "flake": false,
       "locked": {
-        "lastModified": 1796828986,
-        "narHash": "sha256-BuowcoAwB7tWD5oa92Zl8NbMFG4ipo1xr0XipH45ORM=",
+        "lastModified": 1796837156,
+        "narHash": "sha256-9IH8U8plLgQeaXgeFWQNDKhYDbtd5Sivj37RN8EmNgQ=",
         "ref": "cheetah-7.3.8",
-        "rev": "6f7a21bc446ffc5e200d7f3002d4bd9b95376f5b",
+        "rev": "f8d2983f8190707cb1c3f17c2eca2230e0756d21",
         "shallow": true,
         "type": "git",
         "url": "file:///home/okhsunrog/cheetah_dev/upstream/linux-omamobile"
@@ -70,10 +154,69 @@
     },
     "root": {
       "inputs": {
+        "floppa-vpn": "floppa-vpn",
         "linux-cheetah-738": "linux-cheetah-738",
         "linux-omamobile": "linux-omamobile",
         "nixpkgs": "nixpkgs",
         "omamobile": "omamobile"
+      }
+    },
+    "rust-overlay": {
+      "inputs": {
+        "nixpkgs": [
+          "floppa-vpn",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796551691,
+        "narHash": "sha256-6bXEjVZ9ZLtXiCQEyTBYIllCpCq3DokJT1bHLCYoWbw=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "3634862b2b099c01fad1fad1be7896458f22a279",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
+    "systems": {
+      "locked": {
+        "lastModified": 1776166891,
+        "narHash": "sha256-bI8yrEGjrohR5hkQox7UrxDH7XqrYMwI8SL/LrJ1+S8=",
+        "owner": "nix-systems",
+        "repo": "triplet",
+        "rev": "6de7bc09397911ce03636afbcf6118745ab2cda0",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-systems",
+        "repo": "triplet",
+        "type": "github"
+      }
+    },
+    "treefmt-nix": {
+      "inputs": {
+        "nixpkgs": [
+          "floppa-vpn",
+          "bun2nix",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1784369104,
+        "narHash": "sha256-47cxbcZODibHv3rELFQ9vZly0vUNkND/atn/U7HLeb0=",
+        "owner": "numtide",
+        "repo": "treefmt-nix",
+        "rev": "df3c0640565d04a0261253cdd89fce78ec50168a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "numtide",
+        "repo": "treefmt-nix",
+        "type": "github"
       }
     }
   },

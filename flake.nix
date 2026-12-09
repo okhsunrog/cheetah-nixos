@@ -18,9 +18,14 @@
       url = "git+file:///home/okhsunrog/cheetah_dev/upstream/linux-omamobile?ref=cheetah-7.3.8&shallow=1";
       flake = false;
     };
+    # The owner's VPN client (CLI service + Tauri GUI); its packages are built with our pkgs.
+    floppa-vpn = {
+      url = "git+file:///home/okhsunrog/code/floppa-vpn";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, nixpkgs, omamobile, linux-omamobile, linux-cheetah-738 }:
+  outputs = { self, nixpkgs, omamobile, linux-omamobile, linux-cheetah-738, floppa-vpn }:
     let
       build = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${build};
@@ -70,10 +75,10 @@
       mkSystem = kernel: nixpkgs.lib.nixosSystem {
         system = "aarch64-linux";
         specialArgs = {
-          inherit kernel omamobile;
+          inherit kernel omamobile floppa-vpn;
           extraKernelModules = [ ];
         };
-        modules = [ ./nixos/configuration.nix ];
+        modules = [ ./nixos/configuration.nix floppa-vpn.nixosModules.default ./nixos/floppa.nix ];
       };
       # Default: the 7.3.8 rebase (booted 2026-12-09); rc6 kept as cheetah-rc6.
       nixosSystem = mkSystem kernel738;

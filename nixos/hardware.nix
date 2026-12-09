@@ -108,4 +108,26 @@ in
       ExecStart = "${btAddr} %i";
     };
   };
+
+  # The mid and big clusters' top frequencies (2348 and 2850 MHz) are turbo-mode in the device
+  # tree: stock caps them when the battery droops. max77759_charger does the same on the
+  # charger's droop interrupts, so the boost is turned on once that driver is there, and only
+  # then. (Not a tmpfiles rule: that runs before the cpufreq driver has made the file.)
+  systemd.services.cheetah-cpu-boost = {
+    description = "Enable the CPU boost frequencies once the battery droop guard is loaded";
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = { Type = "oneshot"; RemainAfterExit = true; };
+    script = ''
+      for i in $(seq 60); do
+        if [ -e /sys/devices/system/cpu/cpufreq/boost ] &&
+           ls /sys/bus/platform/devices/max77759-charger*/droop_test >/dev/null 2>&1; then
+          echo 1 > /sys/devices/system/cpu/cpufreq/boost
+          exit 0
+        fi
+        sleep 1
+      done
+      echo "no droop guard or no cpufreq boost: boost stays off" >&2
+      exit 1
+    '';
+  };
 }
