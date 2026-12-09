@@ -1,6 +1,6 @@
 # NixOS on Pixel 7 Pro (cheetah)
 
-Mainline Linux (Omamobile's kernel, v7.3-rc6 + gs201) and NixOS on the Pixel 7 Pro, next to a
+Mainline Linux (Omamobile's kernel rebased onto stable v7.3.8) and NixOS on the Pixel 7 Pro, next to a
 working Android on slot A. Built on the hardware work of [Omamobile](https://github.com/derekross/omamobile)
 (MIT; kernel patches GPL-2.0): kernel, device tree, initramfs init, firmware extraction, driver policy.
 
@@ -15,7 +15,7 @@ working Android on slot A. Built on the hardware work of [Omamobile](https://git
 
 | | |
 |---|---|
-| `pkgs/kernel.nix` | linux-omamobile tag + `patches/kernel/`, cross-built (GCC) |
+| `pkgs/kernel.nix` | cross-built (GCC). Default: branch `cheetah-7.3.8` of `../upstream/linux-omamobile` (Omamobile's 905 commits rebased onto v7.3.8 + ours; after committing there, `nix flake update linux-cheetah-738`). `cheetah-rc6`: their tag `kernel-2026.11.24` + `patches/kernel/` |
 | `initramfs/init`, `pkgs/initramfs.nix` | storage guard (only `*_b` and `linux` writable), USB NCM + ACM rescue, handover to NixOS |
 | `pkgs/boot-images.nix` | DTB per soc_id, empty dtbo, header v4 images, AVB footers |
 | `pkgs/firmware.nix` | firmware from the owner's factory image (fixed-output, never in git) + Mali CSF |
@@ -26,7 +26,8 @@ working Android on slot A. Built on the hardware work of [Omamobile](https://git
 - `ssh cheetah` (NixOS) / `ssh cheetah-rescue` (initramfs rescue shell); serial console on `/dev/ttyACM0`.
 - `tools/deploy.sh` -- rebuild and switch the NixOS system on the phone (builds on the phone).
 - `tools/push-boot.sh` -- after kernel/initramfs/DTB changes: write slot B's images, then reboot.
-- `tools/kbuild.sh` -- incremental kernel build in `kernel/out` (worktree `kernel/src`, branch `cheetah`).
+- `tools/kbuild.sh` -- incremental kernel build in `kernel/out-7.3.8` (worktree `kernel/src-7.3.8`, branch `cheetah-7.3.8`).
+- `ssh cheetah-wifi` / `cheetah.lan` (10.77.77.139, static lease on the router) when off the cable.
 - First install / full reflash from fastboot: `tools/flash-slot-b.sh IMAGES [ROOTFS_SPARSE]`.
 
 ## Safety

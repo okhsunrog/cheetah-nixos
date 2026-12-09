@@ -46,18 +46,21 @@
         specialArgs = { inherit kernel omamobile; };
         modules = [ ./nixos/configuration.nix ];
       };
-      nixosSystem = mkSystem kernel;
+      # Default: the 7.3.8 rebase (booted 2026-12-09); rc6 kept as cheetah-rc6.
+      nixosSystem = mkSystem kernel738;
     in {
       packages.${build} = {
-        inherit kernel initramfs bootImages;
-        "kernel-7.3.8" = kernel738;
-        "bootImages-7.3.8" = bootImages738;
+        inherit initramfs;
+        kernel = kernel738;
+        bootImages = bootImages738;
+        kernel-rc6 = kernel;
+        bootImages-rc6 = bootImages;
         kernelConfig = kernel.configfile;
         rootfs = nixosSystem.config.system.build.cheetahRootfs;
-        default = bootImages;
+        default = bootImages738;
       };
       nixosConfigurations.cheetah = nixosSystem;
-      nixosConfigurations."cheetah-7.3.8" = mkSystem kernel738;
+      nixosConfigurations.cheetah-rc6 = mkSystem kernel;
 
       # Incremental kernel work outside the sandbox: same cross toolchain and .config as the
       # Nix build. make ARCH=arm64 CROSS_COMPILE=$CROSS_COMPILE O=../out ...
@@ -67,7 +70,7 @@
                      pkgs.openssl pkgs.elfutils pkgs.zlib ];
         CROSS_COMPILE = cross.stdenv.cc.targetPrefix;
         ARCH = "arm64";
-        KCONFIG_NIX = "${kernel.configfile}";
+        KCONFIG_NIX = "${kernel738.configfile}";
       };
     };
 }
