@@ -70,10 +70,16 @@ in
     gnome-console
     gnome-text-editor
     gnome-calculator
+    epiphany          # GNOME Web: the adaptive browser Phosh users usually run
+    chromium
     xdg-user-dirs     # ~/Pictures etc. (Phosh saves screenshots to Pictures/Screenshots)
     firefox
     mesa-demos
     vulkan-tools
+    glmark2
+    vkmark
+    v4l-utils
+    gst_all_1.gstreamer gst_all_1.gst-plugins-base gst_all_1.gst-plugins-good
   ];
 
   # A development phone without passwords: no lock screen at all (Phosh would ask for the
@@ -97,6 +103,14 @@ in
   };
   programs.dconf.profiles.user.databases = [{
     settings."org/gnome/desktop/screensaver".lock-enabled = false;
+    # Development phone on the desk: never blank or sleep on idle (the power key still blanks).
+    settings."org/gnome/desktop/session".idle-delay = lib.gvariant.mkUint32 0;
+    settings."org/gnome/settings-daemon/plugins/power".sleep-inactive-ac-type = "nothing";
+    settings."org/gnome/settings-daemon/plugins/power".sleep-inactive-battery-type = "nothing";
+    settings."org/gnome/settings-daemon/plugins/power".idle-dim = false;
+    # Desktop apps (Chromium, Firefox) have a minimum width above the screen's 411 logical px:
+    # phoc shrinks windows that don't fit instead of letting them run off the right edge.
+    settings."sm/puri/phoc".scale-to-fit = true;
     # Phosh shows the OSK for text fields only with this on.
     settings."org/gnome/desktop/a11y/applications".screen-keyboard-enabled = true;
     # Show every app in the grid, not only the ones tagged X-Purism-FormFactor=Mobile.

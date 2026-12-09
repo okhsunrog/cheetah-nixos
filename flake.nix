@@ -50,13 +50,28 @@
         dtbEdits = [ "fdtput -d work/base.dtb /soc@0/usi@10d600c0/i2c@10d60000/usb-typec@25/connector pd-disable" ];
       };
 
+      # Out-of-tree build of the panel driver with patches/panel/* (empty now: the soft sleep
+      # patch is in the kernel branch). For trying panel changes without a kernel rebuild.
       panelModule738 = cross.callPackage ./pkgs/panel-module.nix { kernel = kernel738; };
+
+      # Development loop (tools/push-dev.sh): boot images around the Image and DTB of the
+      # incremental build in kernel/out-7.3.8, staged in $CHEETAH_KDEV. Needs --impure. The
+      # root's modules stay the Nix-built kernel's, so only for changes that keep them loadable.
+      kernelDev =
+        let dir = builtins.getEnv "CHEETAH_KDEV";
+        in pkgs.runCommand "cheetah-kernel-dev" { passthru.modDirVersion = "7.3.8-cheetah-dev"; } ''
+          mkdir -p $out/dtbs/exynos/google
+          cp ${builtins.path { path = dir + "/Image"; name = "Image"; }} $out/Image
+          cp ${builtins.path { path = dir + "/gs201-cheetah.dtb"; name = "gs201-cheetah.dtb"; }} \
+            $out/dtbs/exynos/google/gs201-cheetah.dtb
+        '';
+      bootImagesDev = bootImages738.override { kernel = kernelDev; };
 
       mkSystem = kernel: nixpkgs.lib.nixosSystem {
         system = "aarch64-linux";
         specialArgs = {
           inherit kernel omamobile;
-          extraKernelModules = nixpkgs.lib.optional (kernel == kernel738) panelModule738;
+          extraKernelModules = [ ];
         };
         modules = [ ./nixos/configuration.nix ];
       };
@@ -67,6 +82,7 @@
         inherit initramfs;
         kernel = kernel738;
         bootImages = bootImages738;
+        bootImages-dev = bootImagesDev;
         panelModule = panelModule738;
         kernel-rc6 = kernel;
         bootImages-rc6 = bootImages;

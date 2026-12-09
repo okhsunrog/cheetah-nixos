@@ -8,13 +8,13 @@
 let
   vendor = requireFile {
     name = "cheetah-vendor-firmware-cp4a.tar";
-    hash = "sha256-H6Y6HQxS4z76iDk0JqCpfO3cJgUmu3P5KkB/5qGyFBQ=";
+    hash = "sha256-uhqDvcBySULbMTdv8bu7TyzD1ec6aabtsjVCwxnoC7w=";
     message = ''
       The vendor firmware tarball is made from your own factory image:
-        bash upstream/omamobile/tools/extract-vendor-firmware -d cheetah -o firmware/cp4a \
+        bash upstream/omamobile/tools/extract-vendor-firmware -d cheetah -o firmware/cp4a-mfc \
           factory/cheetah-cp4a.261205.008.b2-factory-862d8cbe.zip
         tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@1 \
-          -C firmware/cp4a/usr/lib/firmware/updates -cf firmware/cheetah-vendor-firmware-cp4a.tar .
+          -C firmware/cp4a-mfc/usr/lib/firmware/updates -cf firmware/cheetah-vendor-firmware-cp4a.tar .
         nix-store --add-fixed sha256 firmware/cheetah-vendor-firmware-cp4a.tar
       (paths relative to ~/cheetah_dev).
     '';

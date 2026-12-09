@@ -116,4 +116,9 @@ in
     vim htop usbutils pciutils i2c-tools evtest dtc e2fsprogs file lsof strace tmux git
     zellij rio.terminfo
   ];
+
+  # Swap in compressed RAM only (no swap on the UFS). The sysctls are the usual ones for zram:
+  # compressing is cheaper than dropping file cache, and readahead from it only costs.
+  zramSwap = { enable = true; algorithm = "zstd"; memoryPercent = 50; };
+  boot.kernel.sysctl = { "vm.swappiness" = 100; "vm.page-cluster" = 0; };
 }
