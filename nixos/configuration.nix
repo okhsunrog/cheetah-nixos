@@ -31,7 +31,11 @@ in
     options gs_decon fbdev=1
   '';
   # The panel's backlight refuses writes from systemd-backlight (EPERM); nothing to restore.
-  systemd.suppressedSystemUnits = [ "systemd-backlight@.service" ];
+  systemd.suppressedSystemUnits = [
+    "systemd-backlight@.service"
+    # loadkeys gets EIO once Phosh holds tty1 in graphics mode; no text console keymap needed.
+    "systemd-vconsole-setup.service"
+  ];
 
   fileSystems."/" = {
     device = "/dev/disk/by-label/nixos";

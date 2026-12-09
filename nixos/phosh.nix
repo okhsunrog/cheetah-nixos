@@ -64,7 +64,26 @@ in
     overrideStrategy = "asDropin";
     serviceConfig.ExecStart = [ "" "${pkgs.phosh}/libexec/phosh --unlocked" ];
   };
+  # The on-screen keyboard: nixpkgs pairs phoc 0.54 with stevia 0.59, which needs
+  # ext_data_control_manager_v1 that this phoc doesn't offer ("Failed to find all Wayland
+  # globals", restart loop). squeekboard serves the same sm.puri.OSK0 interface phosh asks for.
+  systemd.user.services."mobi.phosh.OSK" = {
+    overrideStrategy = "asDropin";
+    serviceConfig.ExecStart = [ "" "${pkgs.squeekboard}/bin/squeekboard" ];
+  };
   programs.dconf.profiles.user.databases = [{
     settings."org/gnome/desktop/screensaver".lock-enabled = false;
+    # Phosh shows the OSK for text fields only with this on.
+    settings."org/gnome/desktop/a11y/applications".screen-keyboard-enabled = true;
   }];
+
+  # Battery level and charging state for Phosh's status bar and gsd-power.
+  services.upower.enable = true;
+
+  # Phosh blanks/unblanks on Power (it holds the handle-power-key inhibitor); if it isn't
+  # running, a short press must not power the phone off. A long press still does.
+  services.logind.settings.Login = {
+    HandlePowerKey = "ignore";
+    HandlePowerKeyLongPress = "poweroff";
+  };
 }
