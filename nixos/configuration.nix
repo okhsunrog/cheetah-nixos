@@ -1,0 +1,87 @@
+# NixOS on cheetah, booted by Omamobile's initramfs (pkgs/initramfs.nix): it mounts the ext4
+# labelled omamobile-root on the `linux` partition and execs /nix/var/nix/profiles/system/init.
+# So NixOS builds no initrd and installs no boot loader; boot images come from the flake.
+{ config, lib, pkgs, modulesPath, kernel, ... }:
+
+let
+  keys = lib.splitString "\n" (lib.removeSuffix "\n" (builtins.readFile ../keys/authorized_keys));
+in
+{
+  imports = [ ./rootfs-image.nix ];
+
+  system.stateVersion = "26.05";
+  nixpkgs.hostPlatform = "aarch64-linux";
+
+  # --- Kernel and boot ---
+  boot.kernelPackages = pkgs.linuxPackagesFor kernel;
+  boot.initrd.enable = false;
+  boot.loader.grub.enable = false;
+  boot.loader.initScript.enable = false;
+  # bootargs live in the DTB (pkgs/boot-images.nix); this only documents what stage 2 sees.
+  boot.kernelParams = [ ];
+  hardware.enableRedistributableFirmware = false;
+
+  fileSystems."/" = {
+    device = "/dev/disk/by-label/omamobile-root";
+    fsType = "ext4";
+    options = [ "relatime" ];
+  };
+
+  # --- Access: the initramfs's USB gadget (NCM usb0 + ACM ttyGS0) survives switch_root ---
+  networking.hostName = "cheetah";
+  networking.useNetworkd = true;
+  networking.useDHCP = false;
+  systemd.network.networks."10-usb0" = {
+    matchConfig.Name = "usb0";
+    address = [ "172.16.42.1/24" ];
+    gateway = [ "172.16.42.2" ];
+    dns = [ "1.1.1.1" "9.9.9.9" ];
+    linkConfig.RequiredForOnline = "no";
+  };
+  networking.firewall.enable = false;
+
+  services.openssh = {
+    enable = true;
+    settings.PermitRootLogin = "prohibit-password";
+    settings.PasswordAuthentication = false;
+  };
+  users.users.root.openssh.authorizedKeys.keys = keys;
+  users.users.okhsunrog = {
+    isNormalUser = true;
+    extraGroups = [ "wheel" "video" "input" "dialout" ];
+    openssh.authorizedKeys.keys = keys;
+  };
+  security.sudo.wheelNeedsPassword = false;
+
+  systemd.services."serial-getty@ttyGS0" = {
+    enable = true;
+    wantedBy = [ "getty.target" ];
+  };
+
+  # Omamobile's persistent-development handover: the initramfs writes this marker before it
+  # switches root and holds the next boot in its RAM rescue if the marker is still there.
+  # Clear it once sshd is up, i.e. once we can reach the phone.
+  systemd.services.cheetah-boot-ok = {
+    description = "Clear the initramfs boot-pending marker once SSH is up";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "sshd.service" "network.target" ];
+    requires = [ "sshd.service" ];
+    serviceConfig.Type = "oneshot";
+    script = "rm -f /var/lib/omamobile/root-boot-pending";
+  };
+
+  # --- Base system ---
+  time.timeZone = "Europe/Moscow";
+  nix.settings.experimental-features = [ "nix-command" "flakes" ];
+  nix.settings.trusted-users = [ "root" "@wheel" ];
+  documentation.enable = false;
+  services.logrotate.enable = false;
+  # The hardware watchdog and suspend are Omamobile's later work; keep them out of the first boots.
+  systemd.sleep.settings.Sleep = {
+    AllowSuspend = "no";
+    AllowHibernation = "no";
+  };
+  environment.systemPackages = with pkgs; [
+    vim htop usbutils pciutils i2c-tools evtest dtc e2fsprogs file lsof strace tmux git
+  ];
+}

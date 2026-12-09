@@ -1,0 +1,63 @@
+{
+  "nodes": {
+    "linux-omamobile": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795539165,
+        "narHash": "sha256-ESlrG4dWawq2wQwALQuzJ4IF2kGzUU2NIS2M0MDmbDk=",
+        "owner": "derekross",
+        "repo": "linux-omamobile",
+        "rev": "00860bdedea46569f43602dd24fd1ca00ecb8e96",
+        "type": "github"
+      },
+      "original": {
+        "owner": "derekross",
+        "ref": "kernel-2026.11.24",
+        "repo": "linux-omamobile",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1796087880,
+        "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "omamobile": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796694638,
+        "narHash": "sha256-lM4ZvSLgrqrGOvrONfA0TC9sxYizm1YYbjAvKzJvB5o=",
+        "owner": "derekross",
+        "repo": "omamobile",
+        "rev": "e30fb65eeb5e807c1b8040c3f3f63adc77339f75",
+        "type": "github"
+      },
+      "original": {
+        "owner": "derekross",
+        "repo": "omamobile",
+        "rev": "e30fb65eeb5e807c1b8040c3f3f63adc77339f75",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "linux-omamobile": "linux-omamobile",
+        "nixpkgs": "nixpkgs",
+        "omamobile": "omamobile"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}
