@@ -46,7 +46,18 @@ let
   });
 in
 {
-  nixpkgs.overlays = [ (final: prev: { gmobile = gmobileCheetah prev; }) ];
+  nixpkgs.overlays = [ (final: prev: {
+    gmobile = gmobileCheetah prev;
+    # phosh asks phoc for an app's launch token with serial 0 after a touch; wlroots answers
+    # with a token it will not accept, phoc never reports the app as started, and phosh keeps
+    # its launch splash up until a 5 s timeout. phoc's own wlroots keeps such a token.
+    phoc = prev.phoc.overrideAttrs (old: {
+      wlroots = old.wlroots.overrideAttrs (o: {
+        patches = (o.patches or [ ])
+          ++ [ ../patches/wlroots/0001-xdg-activation-keep-token-with-unknown-serial.patch ];
+      });
+    });
+  }) ];
 
   hardware.graphics.enable = true;
   hardware.graphics.package = mesaCheetah;

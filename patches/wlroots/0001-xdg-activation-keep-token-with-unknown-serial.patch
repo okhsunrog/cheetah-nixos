@@ -1,0 +1,34 @@
+xdg-activation: keep a token whose serial is unknown, without its seat
+
+For phoc only (nixos/phosh.nix). See the comment in the hunk.
+
+--- a/types/wlr_xdg_activation_v1.c	2026-12-09 19:00:39.664506348 +0300
++++ b/types/wlr_xdg_activation_v1.c	2026-12-09 19:00:39.677506208 +0300
+@@ -110,11 +110,24 @@
+ 			wlr_seat_client_for_wl_client(token->seat, client);
+ 		if (seat_client == NULL ||
+ 				!wlr_seat_client_validate_event_serial(seat_client, token->serial)) {
+-			wlr_log(WLR_DEBUG, "Rejecting token commit request: "
+-				"serial %"PRIu32" was never given to client", token->serial);
+-			goto error;
++			/*
++			 * phosh (GTK 3) asks for the token of an app launched by
++			 * a touch with serial 0 (seen in the protocol trace).
++			 * Keep the token, without its seat, instead of handing
++			 * out one that cannot be used: phoc then never learns
++			 * that the launched app came up.
++			 */
++			wlr_log(WLR_DEBUG, "Token commit request: serial %"PRIu32
++				" was never given to client, dropping the seat",
++				token->serial);
++			wl_list_remove(&token->seat_destroy.link);
++			wl_list_init(&token->seat_destroy.link);
++			token->serial = 0;
++			token->seat = NULL;
+ 		}
++	}
+ 
++	if (token->seat != NULL) {
+ 		if (token->surface != NULL &&
+ 				token->surface != token->seat->keyboard_state.focused_surface &&
+ 				token->surface != token->seat->pointer_state.focused_surface) {
