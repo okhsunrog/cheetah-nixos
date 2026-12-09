@@ -39,6 +39,13 @@
       };
       bootImages738 = pkgs.callPackage ./pkgs/boot-images.nix {
         kernel = kernel738; inherit initramfs omamobile;
+        # Omamobile's Type-C bring-up overlays (USB-C-PLAN B4a + B4b): the MAX77759 TCPC node on, the
+        # connector linked to the USB PHY (orientation switch) and to dwc3 (role switch, default
+        # peripheral). B4a alone breaks the gadget here: with a port on the PHY and no
+        # usb-role-switch, dwc3_get_extcon() follows the graph to the connector and defers forever.
+        # tcpci_maxim stays blacklisted until loaded by hand; until then the PHY keeps VBUS forced
+        # valid and dwc3 starts as a peripheral, as before.
+        dtbOverlays = [ "usbc-tcpm-test" "usbc-role-test" ];
       };
 
       panelModule738 = cross.callPackage ./pkgs/panel-module.nix { kernel = kernel738; };

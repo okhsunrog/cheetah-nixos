@@ -8,7 +8,6 @@ let
   #  - charger: max77759_charger default_ilim_ua + temp_guard (without them the driver stops
   #    charging at probe; with them it charges at 500 mA under stock's temperature bands)
   #  - fingerprint: blacklist sg (SCSI generic nodes bypass the block layer's read-only guard)
-  #  - max77759: blacklist tcpci_maxim (it would take the USB-C port we use for SSH)
   #  - acpm: cap the GPU at 572 MHz until there is GPU thermal throttling
   #  - bluetooth: btbcm patchram_nowait=1 (the BCM4389 doesn't ack each patch record in time)
   #  - aoc/camera/cpif/modem: those stacks load only from their own start services
@@ -16,8 +15,9 @@ let
   # Wi-Fi loads at boot here).
   # Not omamobile-display.conf: its screen_off=2 sleeps and powers the panel down on every
   # blank, and that shows a ~50 ms stripe of garbage (see boot.extraModprobeConfig below).
-  files = [ "acpm" "aoc" "bluetooth" "camera" "charger" "cpif" "fingerprint"
-            "max77759" "modem" ];
+  # Not omamobile-max77759.conf either: it blacklists tcpci_maxim, and Type-C runs through TCPM
+  # here (DT overlays usbc-tcpm-test + usbc-role-test); gpio_max77759 stays blacklisted below.
+  files = [ "acpm" "aoc" "bluetooth" "camera" "charger" "cpif" "fingerprint" "modem" ];
 
   # The bootloader puts this phone's addresses in the DT: /chosen/config/{bt_addr,wlan_mac1}.
   # Applied only if they look like real unicast, globally administered addresses.
@@ -67,6 +67,9 @@ in
   boot.extraModprobeConfig = ''
     options gs_dsim_cmd allow_tx=1
     options gs_decon screen_off=2
+    # Omamobile's MAX77759 bring-up list minus tcpci_maxim: the GPIO cell drives the external
+    # VBUS boost and the input switch (host mode), not described yet.
+    blacklist gpio_max77759
   '';
 
   services.udev.extraRules = ''
@@ -93,42 +96,9 @@ in
     ACTION=="add", SUBSYSTEM=="net", DRIVERS=="brcmfmac", RUN+="${wlanMac} $name"
   '';
 
-  # Keep USB working across unplugs (Omamobile's omamobile-usb-rescue): the MAX77759's Type-C
-  # side opens its USB2 data switch (TCPC USBSW_CTRL, 0x93 at 0x25) on unplug, and with no Type-C
-  # driver yet (tcpci_maxim stays blacklisted) nothing closes it, so the phone stays off the bus
-  # until the next boot. While VBUS is valid (charger 0x69 CHG_DETAILS_00 bits 6:5 == 3), put the
-  # switch back to 0x09 (D+/D- connected), as the bootloader leaves it. Reads two registers,
-  # writes that one; stands aside once a Type-C driver owns the chip.
+  # USB across unplugs: TCPM (tcpci_maxim) connects the MAX77759's USB2 data switch on every
+  # attach; Omamobile's polling usb-rescue workaround is gone (it could race TCPM for 0x93).
   boot.kernelModules = [ "i2c-dev" ];
-  systemd.services.cheetah-usb-rescue = {
-    description = "Reconnect USB after a replug (MAX77759 data switch)";
-    wantedBy = [ "multi-user.target" ];
-    after = [ "systemd-modules-load.service" ];
-    path = [ pkgs.i2c-tools pkgs.coreutils pkgs.gnugrep ];
-    serviceConfig = { Restart = "on-failure"; RestartSec = 5; };
-    script = ''
-      chg=0x69 tcpc=0x25 bus=""
-      for d in /sys/bus/i2c/devices/i2c-*; do
-        readlink -f "$d" | grep -q 10d60000.i2c && { bus=''${d##*-}; break; }
-      done
-      [ -n "$bus" ] || { echo "no I2C bus for 10d60000.i2c"; exit 0; }
-      echo "watching the USB data switch on I2C bus $bus"
-      while :; do
-        if [ -e /sys/bus/i2c/devices/$bus-0025/driver ]; then
-          echo "a Type-C driver owns the chip; nothing to do"; exit 0
-        fi
-        v=$(i2cget -f -y "$bus" $chg 0xb5 2>/dev/null) || v=""
-        if [ -n "$v" ] && [ $(( (v >> 5) & 3 )) = 3 ]; then
-          sw=$(i2cget -f -y "$bus" $tcpc 0x93 2>/dev/null) || sw=""
-          if [ -n "$sw" ] && [ "$sw" != 0x09 ]; then
-            echo "VBUS valid, USBSW_CTRL $sw: closing the data switch"
-            i2cset -f -y "$bus" $tcpc 0x93 0x09
-          fi
-        fi
-        sleep 2
-      done
-    '';
-  };
 
   systemd.services."cheetah-bt-addr@" = {
     description = "Set the Bluetooth address of %i from the bootloader";
