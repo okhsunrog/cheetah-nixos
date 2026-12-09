@@ -70,6 +70,7 @@ in
     gnome-console
     gnome-text-editor
     gnome-calculator
+    xdg-user-dirs     # ~/Pictures etc. (Phosh saves screenshots to Pictures/Screenshots)
     firefox
     mesa-demos
     vulkan-tools
