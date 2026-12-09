@@ -1,9 +1,12 @@
-# Omamobile's first-light initramfs (storage guard, USB NCM + SSH rescue, root handover),
-# rebuilt from nixpkgs static aarch64 tools instead of Alpine, with the init handing over to
-# NixOS on the `linux` partition instead of Arch on userdata.
+# The cheetah initramfs: our init (initramfs/init, based on Omamobile's first-light init:
+# storage guard, USB NCM + SSH rescue, handover to NixOS on the `linux` partition), with static
+# aarch64 busybox, dropbear and e2fsprogs from nixpkgs and Omamobile's small C helpers.
 { lib, runCommand, cpio, lz4, omamobile, crossMusl, authorizedKeys
 , usbProduct ? "Pixel 7 Pro (NixOS)"
 , rootMode ? "persistent-development"
+  # Crash (so ABL counts a failed boot) when no USB host configures the gadget within ~65 s.
+  # Useful only while the slot isn't marked successful; otherwise it can only panic-loop.
+, usbRecovery ? true
 }:
 
 let
@@ -12,9 +15,10 @@ let
   dropbear = st.dropbear;
   e2fsprogs = st.e2fsprogs;
 
-  # Omamobile's small helpers, static against musl.
+  # Omamobile's helpers (MIT), static against musl: devmem for the simplefb trigger and the
+  # bring-up probe, reboot-to for `reboot-to bootloader`.
   helpers = st.stdenv.mkDerivation {
-    pname = "omamobile-initramfs-helpers";
+    pname = "cheetah-initramfs-helpers";
     version = "0";
     dontUnpack = true;
     buildPhase = ''
@@ -23,30 +27,10 @@ let
     '';
     installPhase = "install -Dm755 -t $out/bin devmem reboot-to";
   };
-
-  # Their init, four changes: root on `linux` (not Android's userdata), the guard's allowlist
-  # may name `linux`, the handover goes to NixOS stage 2, and the "is there a system" check
-  # runs inside the new root: the profile links are absolute (/nix/store/...), so testing
-  # /newroot/nix/var/nix/profiles/system/init from the initramfs resolves them wrongly.
-  init = runCommand "omamobile-init-nixos" { } ''
-    sed -e 's/userdata/linux/g' \
-        -e 's|\[ ! -x /newroot/usr/lib/systemd/systemd \]|! chroot /newroot /nix/var/nix/profiles/system/sw/bin/test -x /nix/var/nix/profiles/system/init|' \
-        -e 's|no systemd on|no NixOS system on|' \
-        -e 's|Arch Linux|NixOS|g' \
-        -e 's|/usr/lib/systemd/systemd|/nix/var/nix/profiles/system/init|g' \
-        ${omamobile}/initramfs/init > $out
-    grep -q 'dtbo_b|linux) ;;' $out
-    grep -q 'PARTNAME=linux' $out
-    [ "$(grep -c 'exec switch_root /newroot /nix/var/nix/profiles/system/init' $out)" = 2 ]
-    [ "$(grep -c 'if ! chroot /newroot /nix/var/nix/profiles/system/sw/bin/test -x /nix/var/nix/profiles/system/init; then' $out)" = 2 ]
-    ! grep -q '/usr/lib/systemd' $out
-    ! grep -q -- '-x /newroot/' $out
-    chmod 755 $out
-  '';
 in
 runCommand "cheetah-initramfs.cpio.lz4" { nativeBuildInputs = [ cpio lz4 ]; } ''
   r=$PWD/root
-  mkdir -p $r/{bin,dev,proc,sys,run,tmp,newroot,etc/dropbear,root/.ssh,usr/local/bin,lib/modules}
+  mkdir -p $r/{bin,dev,proc,sys,run,tmp,newroot,etc/dropbear,etc/cheetah,root/.ssh,usr/local/bin,lib/modules}
   ln -s bin $r/sbin
   mkdir -p $r/usr && ln -s ../bin $r/usr/bin && ln -s ../bin $r/usr/sbin
 
@@ -54,10 +38,12 @@ runCommand "cheetah-initramfs.cpio.lz4" { nativeBuildInputs = [ cpio lz4 ]; } ''
   for a in ${busybox}/bin/*; do
     n=$(basename $a); [ $n = busybox ] || ln -s busybox $r/bin/$n
   done
+  # The real tools replace busybox's applets of the same name.
   cp --remove-destination ${dropbear}/bin/dropbear ${dropbear}/bin/dropbearkey $r/bin/
   for t in e2fsck resize2fs dumpe2fs mke2fs tune2fs; do cp --remove-destination ${e2fsprogs}/bin/$t $r/bin/; done
   cp ${helpers}/bin/* $r/usr/local/bin/
-  install -m755 ${init} $r/init
+  install -m755 ${../initramfs/init} $r/init
+  install -m644 ${../LICENSE.omamobile} $r/etc/cheetah/LICENSE.omamobile
 
   # Accounts for dropbear: root, key login only.
   echo 'root:x:0:0:root:/root:/bin/sh' > $r/etc/passwd
@@ -68,18 +54,21 @@ runCommand "cheetah-initramfs.cpio.lz4" { nativeBuildInputs = [ cpio lz4 ]; } ''
   chmod 700 $r/root $r/root/.ssh
   chmod 600 $r/etc/shadow
 
-  # What Omamobile's initramfs_config packs for cheetah (device/cheetah/device.conf).
-  e=$r/etc
-  echo 'google,gs201-cheetah' > $e/omamobile-compatible
-  echo '0x1c240030 0x3061' > $e/omamobile-simplefb-trig
-  : > $e/omamobile-bringup-probe
-  echo 'boot_b init_boot_b vendor_boot_b vendor_kernel_boot_b dtbo_b linux' > $e/omamobile-ufs-rw
-  echo running > $e/omamobile-ufs-rw-slot
-  echo ${lib.escapeShellArg usbProduct} > $e/omamobile-usb-product
-  echo omamobile-root > $e/omamobile-root-label
-  ${lib.optionalString (rootMode != null) "echo ${rootMode} > $e/omamobile-root-mode"}
+  # The init's per-device settings (Omamobile's device/cheetah/device.conf values).
+  e=$r/etc/cheetah
+  echo 'google,gs201-cheetah' > $e/compatible
+  echo '0x1c240030 0x3061' > $e/simplefb-trig          # DECON0 TRIG_CON: unmask the hw trigger
+  : > $e/bringup-probe
+  # Writable on the UFS: the running slot's boot images (X_b = X of the running slot) and our
+  # root. Android's userdata and everything else stay read-only.
+  echo 'boot_b init_boot_b vendor_boot_b vendor_kernel_boot_b dtbo_b linux' > $e/ufs-rw
+  echo running > $e/ufs-rw-slot
+  echo ${lib.escapeShellArg usbProduct} > $e/usb-product
+  echo nixos > $e/root-label
+  ${lib.optionalString (rootMode != null) "echo ${rootMode} > $e/root-mode"}
+  ${lib.optionalString (!usbRecovery) "echo no > $e/usb-recovery"}
 
-  # Their initramfs-pack: sorted names, owner 0, fixed mtimes, legacy lz4.
+  # Reproducible: sorted names, owner 0, fixed mtimes, legacy lz4.
   find $r -exec touch -h -d @1 {} +
   (cd $r && find . | LC_ALL=C sort | cpio -o -H newc --owner=0:0 --reproducible --quiet) | lz4 -l -9 -q > $out
 ''

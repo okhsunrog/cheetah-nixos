@@ -1,5 +1,5 @@
-# NixOS on cheetah, booted by Omamobile's initramfs (pkgs/initramfs.nix): it mounts the ext4
-# labelled omamobile-root on the `linux` partition and execs /nix/var/nix/profiles/system/init.
+# NixOS on cheetah, booted by our initramfs (pkgs/initramfs.nix): it mounts the ext4 labelled
+# nixos on the `linux` partition and execs /nix/var/nix/profiles/system/init.
 # So NixOS builds no initrd and installs no boot loader; boot images come from the flake.
 { config, lib, pkgs, modulesPath, kernel, ... }:
 
@@ -7,7 +7,7 @@ let
   keys = lib.splitString "\n" (lib.removeSuffix "\n" (builtins.readFile ../keys/authorized_keys));
 in
 {
-  imports = [ ./rootfs-image.nix ./boot-success.nix ./hardware.nix ];
+  imports = [ ./rootfs-image.nix ./boot-success.nix ./hardware.nix ./phosh.nix ];
 
   system.stateVersion = "26.05";
   nixpkgs.hostPlatform = "aarch64-linux";
@@ -34,7 +34,7 @@ in
   systemd.suppressedSystemUnits = [ "systemd-backlight@.service" ];
 
   fileSystems."/" = {
-    device = "/dev/disk/by-label/omamobile-root";
+    device = "/dev/disk/by-label/nixos";
     fsType = "ext4";
     options = [ "relatime" ];
   };
@@ -48,6 +48,9 @@ in
     address = [ "172.16.42.1/24" ];
     gateway = [ "172.16.42.2" ];
     dns = [ "1.1.1.1" "9.9.9.9" ];
+    # The host forwards through its VPN (floppa0, MTU 1280) and PMTU discovery doesn't make it back:
+    # anything bigger than 1280 is dropped silently (TLS to cache.nixos.org hung).
+    linkConfig.MTUBytes = "1280";
     linkConfig.RequiredForOnline = "no";
   };
   networking.firewall.enable = false;
@@ -70,16 +73,16 @@ in
     wantedBy = [ "getty.target" ];
   };
 
-  # Omamobile's persistent-development handover: the initramfs writes this marker before it
-  # switches root and holds the next boot in its RAM rescue if the marker is still there.
-  # Clear it once sshd is up, i.e. once we can reach the phone.
+  # The initramfs's persistent-development handover writes this marker before it switches root
+  # and holds the next boot in its RAM rescue if the marker is still there. Clear it once sshd
+  # is up, i.e. once we can reach the phone. (The old path is Omamobile's init's.)
   systemd.services.cheetah-boot-ok = {
     description = "Clear the initramfs boot-pending marker once SSH is up";
     wantedBy = [ "multi-user.target" ];
     after = [ "sshd.service" "network.target" ];
     requires = [ "sshd.service" ];
     serviceConfig.Type = "oneshot";
-    script = "rm -f /var/lib/omamobile/root-boot-pending";
+    script = "rm -f /var/lib/cheetah/boot-pending /var/lib/omamobile/root-boot-pending";
   };
 
   # --- Base system ---
@@ -95,5 +98,6 @@ in
   };
   environment.systemPackages = with pkgs; [
     vim htop usbutils pciutils i2c-tools evtest dtc e2fsprogs file lsof strace tmux git
+    zellij rio.terminfo
   ];
 }

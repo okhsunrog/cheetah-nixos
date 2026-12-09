@@ -9,7 +9,7 @@ in
 {
   system.build.cheetahRootfs = pkgs.callPackage "${modulesPath}/../lib/make-ext4-fs.nix" {
     storePaths = [ toplevel ];
-    volumeLabel = "omamobile-root";
+    volumeLabel = "nixos";
     compressImage = false;
     populateImageCommands = ''
       mkdir -p ./files/nix/var/nix/profiles ./files/var/lib/omamobile ./files/etc

@@ -9,7 +9,7 @@
 { lib, runCommand, fetchurl, dtc, lz4, cpio, android-tools, python3, openssl
 , kernel, initramfs, omamobile
 , dtbOverlays ? [ ]       # Omamobile bring-up overlays (device/cheetah/overlays/<name>.dtso)
-, bootargs ? "console=tty0 fbcon=font:TER16x32 panic=10 clk_ignore_unused pd_ignore_unused rdinit=/init omamobile.ufs-probe mem_sleep_default=s2idle loglevel=6 systemd.gpt_auto=0"
+, bootargs ? "console=tty0 fbcon=font:TER16x32 panic=10 clk_ignore_unused pd_ignore_unused rdinit=/init mem_sleep_default=s2idle loglevel=6 systemd.gpt_auto=0"
 , socIds ? [ "b0:0x9855001" "a0:0x9855000" ]
 , dtboBoardId ? "0x30306"
 , dtboBoardRev ? "0x10000"
