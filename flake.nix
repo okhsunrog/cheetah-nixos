@@ -18,6 +18,12 @@
       url = "git+file:///home/okhsunrog/cheetah_dev/upstream/linux-omamobile?ref=cheetah-7.3.8&shallow=1";
       flake = false;
     };
+    # Sources of the modules in kmods/list.nix at a newer commit of the branch, exported by
+    # tools/kmods-pack.sh (which also updates this lock), rebuilt against kernel738.
+    linux-cheetah-mods = {
+      url = "path:/home/okhsunrog/cheetah_dev/kernel/kmods-src";
+      flake = false;
+    };
     # The owner's VPN client (CLI service + Tauri GUI); its packages are built with our pkgs.
     floppa-vpn = {
       url = "git+file:///home/okhsunrog/code/floppa-vpn";
@@ -25,7 +31,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, omamobile, linux-omamobile, linux-cheetah-738, floppa-vpn }:
+  outputs = { self, nixpkgs, omamobile, linux-omamobile, linux-cheetah-738, linux-cheetah-mods, floppa-vpn }:
     let
       build = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${build};
@@ -55,9 +61,12 @@
         dtbEdits = [ "fdtput -d work/base.dtb /soc@0/usi@10d600c0/i2c@10d60000/usb-typec@25/connector pd-disable" ];
       };
 
-      # Out-of-tree build of the panel driver with patches/panel/* (empty now: the soft sleep
-      # patch is in the kernel branch). For trying panel changes without a kernel rebuild.
-      panelModule738 = cross.callPackage ./pkgs/panel-module.nix { kernel = kernel738; };
+      # Driver fixes ahead of kernel738, installed under updates/ (pkgs/kernel-modules.nix).
+      kernelModules738 = cross.callPackage ./pkgs/kernel-modules.nix {
+        kernel = kernel738;
+        src = linux-cheetah-mods;
+        modules = import ./kmods/list.nix;
+      };
 
       # Development loop (tools/push-dev.sh): boot images around the Image and DTB of the
       # incremental build in kernel/out-7.3.8, staged in $CHEETAH_KDEV. Needs --impure. The
@@ -76,7 +85,7 @@
         system = "aarch64-linux";
         specialArgs = {
           inherit kernel omamobile floppa-vpn;
-          extraKernelModules = [ ];
+          extraKernelModules = [ kernelModules738 ];
         };
         modules = [ ./nixos/configuration.nix floppa-vpn.nixosModules.default ./nixos/floppa.nix ];
       };
@@ -88,7 +97,7 @@
         kernel = kernel738;
         bootImages = bootImages738;
         bootImages-dev = bootImagesDev;
-        panelModule = panelModule738;
+        kernelModules = kernelModules738;
         kernel-rc6 = kernel;
         bootImages-rc6 = bootImages;
         kernelConfig = kernel.configfile;

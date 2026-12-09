@@ -14,7 +14,7 @@ in
 
   # --- Kernel and boot ---
   boot.kernelPackages = pkgs.linuxPackagesFor kernel;
-  # Out-of-tree builds of in-tree drivers being worked on (pkgs/panel-module.nix), cross-built.
+  # Out-of-tree rebuilds of in-tree drivers being worked on (pkgs/kernel-modules.nix), cross-built.
   boot.extraModulePackages = extraKernelModules;
   boot.initrd.enable = false;
   boot.loader.grub.enable = false;
