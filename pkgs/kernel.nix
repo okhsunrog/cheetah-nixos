@@ -1,9 +1,13 @@
 # Omamobile's kernel (mainline v7.3-rc6 + gs201), cross-built for aarch64.
 # Config: arm64 defconfig + Omamobile's fragment + ours, as their bin/omamobile kernel does.
-{ lib, stdenv, buildPackages, linuxManualConfig, src, omamobile, ... }:
+{ lib, stdenv, buildPackages, linuxManualConfig, src, omamobile
+, version ? "7.3.0-rc6"
+  # Our commits on top of the source (kernel/src branch `cheetah`, git format-patch); none when
+  # the source branch already carries them (cheetah-7.3.8).
+, patchDir ? ../patches/kernel
+, ... }:
 
 let
-  version = "7.3.0-rc6";
   modDirVersion = "${version}-cheetah";
   fragment = ./nixos-kernel.config;
 
@@ -36,9 +40,8 @@ in
 (linuxManualConfig {
   inherit src version modDirVersion configfile;
   allowImportFromDerivation = true;
-  # Our commits on top of the tag (kernel/src branch `cheetah`, git format-patch).
-  kernelPatches = map (p: { name = baseNameOf p; patch = p; })
-    (lib.filesystem.listFilesRecursive ../patches/kernel);
+  kernelPatches = lib.optionals (patchDir != null)
+    (map (p: { name = baseNameOf p; patch = p; }) (lib.filesystem.listFilesRecursive patchDir));
 }).overrideAttrs (old: {
   passthru = (old.passthru or { }) // { inherit configfile; };
 })

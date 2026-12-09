@@ -13,9 +13,14 @@
       url = "github:derekross/linux-omamobile/kernel-2026.11.24";
       flake = false;
     };
+    # The same 905 commits (+ our AoC fix) rebased onto stable v7.3.8 (NOTES 2026-12-09).
+    linux-cheetah-738 = {
+      url = "git+file:///home/okhsunrog/cheetah_dev/upstream/linux-omamobile?ref=cheetah-7.3.8&shallow=1";
+      flake = false;
+    };
   };
 
-  outputs = { self, nixpkgs, omamobile, linux-omamobile }:
+  outputs = { self, nixpkgs, omamobile, linux-omamobile, linux-cheetah-738 }:
     let
       build = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${build};
@@ -29,19 +34,30 @@
       };
       bootImages = pkgs.callPackage ./pkgs/boot-images.nix { inherit kernel initramfs omamobile; };
 
-      nixosSystem = nixpkgs.lib.nixosSystem {
+      kernel738 = cross.callPackage ./pkgs/kernel.nix {
+        src = linux-cheetah-738; inherit omamobile; version = "7.3.8"; patchDir = null;
+      };
+      bootImages738 = pkgs.callPackage ./pkgs/boot-images.nix {
+        kernel = kernel738; inherit initramfs omamobile;
+      };
+
+      mkSystem = kernel: nixpkgs.lib.nixosSystem {
         system = "aarch64-linux";
         specialArgs = { inherit kernel omamobile; };
         modules = [ ./nixos/configuration.nix ];
       };
+      nixosSystem = mkSystem kernel;
     in {
       packages.${build} = {
         inherit kernel initramfs bootImages;
+        "kernel-7.3.8" = kernel738;
+        "bootImages-7.3.8" = bootImages738;
         kernelConfig = kernel.configfile;
         rootfs = nixosSystem.config.system.build.cheetahRootfs;
         default = bootImages;
       };
       nixosConfigurations.cheetah = nixosSystem;
+      nixosConfigurations."cheetah-7.3.8" = mkSystem kernel738;
 
       # Incremental kernel work outside the sandbox: same cross toolchain and .config as the
       # Nix build. make ARCH=arm64 CROSS_COMPILE=$CROSS_COMPILE O=../out ...

@@ -1,5 +1,23 @@
 {
   "nodes": {
+    "linux-cheetah-738": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796788327,
+        "narHash": "sha256-gMt2ttwdDtUl2ukOeDtleUOFjv3CxIppXGhSg/EfpXE=",
+        "ref": "cheetah-7.3.8",
+        "rev": "73ee319998fa069da18a58489af5cccbe24884ae",
+        "shallow": true,
+        "type": "git",
+        "url": "file:///home/okhsunrog/cheetah_dev/upstream/linux-omamobile"
+      },
+      "original": {
+        "ref": "cheetah-7.3.8",
+        "shallow": true,
+        "type": "git",
+        "url": "file:///home/okhsunrog/cheetah_dev/upstream/linux-omamobile"
+      }
+    },
     "linux-omamobile": {
       "flake": false,
       "locked": {
@@ -52,6 +70,7 @@
     },
     "root": {
       "inputs": {
+        "linux-cheetah-738": "linux-cheetah-738",
         "linux-omamobile": "linux-omamobile",
         "nixpkgs": "nixpkgs",
         "omamobile": "omamobile"
