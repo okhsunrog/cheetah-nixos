@@ -46,6 +46,8 @@
         # tcpci_maxim stays blacklisted until loaded by hand; until then the PHY keeps VBUS forced
         # valid and dwc3 starts as a peripheral, as before.
         dtbOverlays = [ "usbc-tcpm-test" "usbc-role-test" ];
+        # USB PD on: the connector's sink PDOs already match stock (5 V 3 A, 9 V 2.2 A, PPS 5-11 V 3 A).
+        dtbEdits = [ "fdtput -d work/base.dtb /soc@0/usi@10d600c0/i2c@10d60000/usb-typec@25/connector pd-disable" ];
       };
 
       panelModule738 = cross.callPackage ./pkgs/panel-module.nix { kernel = kernel738; };

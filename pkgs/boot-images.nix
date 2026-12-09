@@ -8,6 +8,7 @@
 # unlocked ABL refuses a chained partition with no footer at all.
 { lib, runCommand, fetchurl, dtc, lz4, cpio, android-tools, python3, openssl
 , kernel, initramfs, omamobile
+, dtbEdits ? [ ]          # extra commands on work/base.dtb after the overlays (overlays can't delete)
 , dtbOverlays ? [ ]       # Omamobile bring-up overlays (device/cheetah/overlays/<name>.dtso)
 , bootargs ? "console=tty0 fbcon=font:TER16x32 panic=10 clk_ignore_unused pd_ignore_unused rdinit=/init mem_sleep_default=s2idle loglevel=6 systemd.gpt_auto=0"
 , socIds ? [ "b0:0x9855001" "a0:0x9855000" ]
@@ -54,6 +55,7 @@ runCommand "cheetah-boot-images-${kernel.modDirVersion}" {
     fdtoverlay -i work/base.dtb -o work/overlaid.dtb $ovs
     mv work/overlaid.dtb work/base.dtb
   ''}
+  ${lib.concatMapStrings (c: c + "\n") dtbEdits}
   # Our command line in /chosen/bootargs (ABL appends its own after it).
   fdtput -t s work/base.dtb /chosen bootargs ${lib.escapeShellArg bootargs}
   [ "$(fdtget work/base.dtb /chosen bootargs)" = ${lib.escapeShellArg bootargs} ]
@@ -105,6 +107,7 @@ runCommand "cheetah-boot-images-${kernel.modDirVersion}" {
   done
 
   { echo "kernel: ${kernel.modDirVersion} (${kernel})"
+    echo "dtb edits: ${lib.concatStringsSep "; " dtbEdits}"
     echo "initramfs: ${initramfs}"
     echo "overlays: ${lib.concatStringsSep " " dtbOverlays}"
     echo "bootargs: ${bootargs}"
