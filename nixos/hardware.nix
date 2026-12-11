@@ -91,6 +91,10 @@ in
     # feedbackd drives the CS40L26 haptics (before 73-seat-late turns uaccess into an ACL).
     ACTION!="remove", SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT}=="1", SUBSYSTEMS=="input", ATTRS{name}=="cs40l26_vibra", TAG+="uaccess", ENV{FEEDBACKD_TYPE}="vibra"
 
+    # Charge limit: hold at 80 %, charge again from 75 % (max77759_charger; the system runs
+    # from the input meanwhile, direct charging pauses). Set end to 100 to charge fully.
+    ACTION=="add", SUBSYSTEM=="power_supply", KERNEL=="max77759-charger", ATTR{charge_control_start_threshold}="75", ATTR{charge_control_end_threshold}="80"
+
     # The phone's own Bluetooth and Wi-Fi addresses (the chips come up with placeholders).
     ACTION=="add", SUBSYSTEM=="bluetooth", KERNEL=="hci[0-9]*", DRIVERS=="hci_uart_bcm", TAG+="systemd", ENV{SYSTEMD_WANTS}+="cheetah-bt-addr@%k.service"
     ACTION=="add", SUBSYSTEM=="net", DRIVERS=="brcmfmac", RUN+="${wlanMac} $name"

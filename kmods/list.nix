@@ -3,7 +3,8 @@
 # Empty the list once the flake's kernel input has caught up with these commits.
 [
   # kernel738 (cheetah-7.3.8 at f65243ea4d) has tcpm/tcpci, the chargers and s5p-mfc fixes; ahead:
-  { dir = "drivers/power/supply"; obj = "max77759_charger"; }  # no sleep while an input is there
+  { dir = "drivers/power/supply"; obj = "max77759_charger"; }  # no sleep with an input; charge limit
+  { dir = "drivers/power/supply"; obj = "pca9468_charger"; }   # pauses on a charge hold
   { dir = "drivers/media/platform/samsung/s5p-mfc"; obj = "s5p-mfc"; kbuild = ''
       obj-m += s5p-mfc.o
       s5p-mfc-y += s5p_mfc.o s5p_mfc_intr.o s5p_mfc_dec.o s5p_mfc_enc.o s5p_mfc_ctrl.o s5p_mfc_pm.o
