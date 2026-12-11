@@ -24,6 +24,11 @@
       url = "path:/home/okhsunrog/cheetah_dev/kernel/kmods-src";
       flake = false;
     };
+    # Boot menu in the initramfs: NixOS generations, kexec into other kernels.
+    pocketboot = {
+      url = "git+file:///home/okhsunrog/code/rust/pocketboot";
+      flake = false;
+    };
     # The owner's VPN client (CLI service + Tauri GUI); its packages are built with our pkgs.
     floppa-vpn = {
       url = "git+file:///home/okhsunrog/code/floppa-vpn";
@@ -31,7 +36,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, omamobile, linux-omamobile, linux-cheetah-738, linux-cheetah-mods, floppa-vpn }:
+  outputs = { self, nixpkgs, omamobile, linux-omamobile, linux-cheetah-738, linux-cheetah-mods, floppa-vpn, pocketboot }:
     let
       build = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${build};
@@ -48,8 +53,14 @@
       kernel738 = cross.callPackage ./pkgs/kernel.nix {
         src = linux-cheetah-738; inherit omamobile; version = "7.3.8"; patchDir = null;
       };
+      pocketbootPkg = crossMusl.pkgsStatic.callPackage ./pkgs/pocketboot.nix { src = pocketboot; };
+      # The 7.3.8 initramfs runs pocketboot and knows which kernel its boot images carry.
+      initramfs738 = initramfs.override {
+        pocketboot = pocketbootPkg;
+        runningKernel = "${kernel738}/Image";
+      };
       bootImages738 = pkgs.callPackage ./pkgs/boot-images.nix {
-        kernel = kernel738; inherit initramfs omamobile;
+        kernel = kernel738; initramfs = initramfs738; inherit omamobile;
         # Type-C/PD, the S2MPG12 PMIC (RTC), the AoC and audio are in the DTS now (f65243ea4d).
         # Thermistor bring-up stages (nix/overlays, from kernel/thermal-artefacts): T1
         # gnss-pmic-test (pmic-2 on), T2a thermal-ntc-readonly-test, T2b thermal-ntc-test,
@@ -89,7 +100,9 @@
       nixosSystem = mkSystem kernel738;
     in {
       packages.${build} = {
-        inherit initramfs;
+        initramfs = initramfs738;
+        initramfs-rc6 = initramfs;
+        pocketboot = pocketbootPkg;
         kernel = kernel738;
         bootImages = bootImages738;
         bootImages-dev = bootImagesDev;

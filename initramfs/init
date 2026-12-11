@@ -595,6 +595,24 @@ boot_arch() {
   if ! chroot /newroot /nix/var/nix/profiles/system/sw/bin/test -x /nix/var/nix/profiles/system/init; then
     say "root: no NixOS system on $dev"; umount /newroot; return 1
   fi
+  # pocketboot picks the generation (menu on Volume Up, or once after `pocketboot
+  # menu-next-boot`): it prints the init to hand over to, kexecs into a generation with
+  # another kernel (no return), or exits 3 for Rescue. Anything else: the profile, as before.
+  target=/nix/var/nix/profiles/system/init
+  if [ -x /usr/local/bin/pocketboot ] && ! grep -q cheetah.nopocketboot /proc/cmdline; then
+    local chosen pb=0
+    chosen=$(/usr/local/bin/pocketboot boot --root /newroot) || pb=$?
+    case $pb in
+      0)
+        if [ -n "$chosen" ] && chroot /newroot /nix/var/nix/profiles/system/sw/bin/test -x "$chosen"; then
+          target=$chosen
+        else
+          say "pocketboot: chose ${chosen:-nothing}, not an init; booting the profile"
+        fi ;;
+      3) say "pocketboot: rescue chosen; staying in the initramfs"; umount /newroot; return 1 ;;
+      *) say "pocketboot: failed (status $pb); booting the profile" ;;
+    esac
+  fi
   if [ "$(cat /etc/cheetah/root-mode 2>/dev/null)" = persistent-development ]; then
     # A failed development boot returns to the USB rescue environment after
     # reset. The installed SSH-ready service clears this marker on success.
@@ -624,7 +642,7 @@ boot_arch() {
     cat /proc/sys/kernel/random/boot_id > "$pending" || { umount /newroot; return 1; }
     sync
   fi
-  say "root: switching to NixOS on $dev"
+  say "root: switching to NixOS on $dev ($target)"
   # Stop the initramfs helpers (dropbear, getty, guards); the kernel keeps
   # the USB gadget and the partition read-only flags across the switch
   # systemd takes over the hardware watchdog here if the new root enables it.
@@ -633,7 +651,7 @@ boot_arch() {
   for m in /dev /proc /sys /run; do
     mkdir -p "/newroot$m" && mount --move "$m" "/newroot$m"
   done
-  exec switch_root /newroot /nix/var/nix/profiles/system/init
+  exec switch_root /newroot "$target"
 }
 # A descriptor selects development handover explicitly. An unknown mode never
 # falls through into linux. No mode file preserves the existing boot path.

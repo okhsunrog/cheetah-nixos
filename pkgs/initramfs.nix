@@ -7,6 +7,10 @@
   # Crash (so ABL counts a failed boot) when no USB host configures the gadget within ~65 s.
   # Useful only while the slot isn't marked successful; otherwise it can only panic-loop.
 , usbRecovery ? false
+  # Boot menu run before the handover (pkgs/pocketboot.nix), and the store path of the kernel
+  # the boot images carry (/etc/pocketboot/kernel: generations with it boot without kexec).
+, pocketboot ? null
+, runningKernel ? null
 }:
 
 let
@@ -42,6 +46,13 @@ runCommand "cheetah-initramfs.cpio.lz4" { nativeBuildInputs = [ cpio lz4 ]; } ''
   cp --remove-destination ${dropbear}/bin/dropbear ${dropbear}/bin/dropbearkey $r/bin/
   for t in e2fsck resize2fs dumpe2fs mke2fs tune2fs; do cp --remove-destination ${e2fsprogs}/bin/$t $r/bin/; done
   cp ${helpers}/bin/* $r/usr/local/bin/
+  ${lib.optionalString (pocketboot != null) ''
+    cp ${lib.getExe pocketboot} $r/usr/local/bin/pocketboot
+  ''}
+  ${lib.optionalString (runningKernel != null) ''
+    mkdir -p $r/etc/pocketboot
+    echo ${runningKernel} > $r/etc/pocketboot/kernel
+  ''}
   install -m755 ${../initramfs/init} $r/init
   install -m644 ${../LICENSE.omamobile} $r/etc/cheetah/LICENSE.omamobile
 

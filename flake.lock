@@ -165,6 +165,22 @@
         "type": "github"
       }
     },
+    "pocketboot": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797026291,
+        "narHash": "sha256-C9EFRxCKXnEW0MrWKAlBt2CVA3+uva+MgreexNWGtgA=",
+        "ref": "refs/heads/main",
+        "rev": "666e0c39dbe5950b86eade1fcb9f98b1e06213b1",
+        "revCount": 1,
+        "type": "git",
+        "url": "file:///home/okhsunrog/code/rust/pocketboot"
+      },
+      "original": {
+        "type": "git",
+        "url": "file:///home/okhsunrog/code/rust/pocketboot"
+      }
+    },
     "root": {
       "inputs": {
         "floppa-vpn": "floppa-vpn",
@@ -172,7 +188,8 @@
         "linux-cheetah-mods": "linux-cheetah-mods",
         "linux-omamobile": "linux-omamobile",
         "nixpkgs": "nixpkgs",
-        "omamobile": "omamobile"
+        "omamobile": "omamobile",
+        "pocketboot": "pocketboot"
       }
     },
     "rust-overlay": {
