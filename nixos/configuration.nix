@@ -7,7 +7,7 @@ let
   keys = lib.splitString "\n" (lib.removeSuffix "\n" (builtins.readFile ../keys/authorized_keys));
 in
 {
-  imports = [ ./rootfs-image.nix ./boot-success.nix ./hardware.nix ./phosh.nix ./audio.nix ];
+  imports = [ ./rootfs-image.nix ./boot-success.nix ./hardware.nix ./phosh.nix ./audio.nix ./sensors.nix ];
 
   system.stateVersion = "26.05";
   nixpkgs.hostPlatform = "aarch64-linux";
@@ -26,7 +26,7 @@ in
   # The kernel has no FW_LOADER_COMPRESS: keep the files uncompressed.
   hardware.firmwareCompression = "none";
   nixpkgs.config.allowUnfreePredicate = pkg:
-    builtins.elem (lib.getName pkg) [ "linux-firmware" "cheetah-vendor-firmware-cp4a.tar" ];
+    builtins.elem (lib.getName pkg) [ "linux-firmware" "cheetah-vendor-firmware-cp4a.tar" "cheetah-sensor-registry-cp4a.tar" ];
   # gs-decon takes the panel over from simpledrm and draws nothing until a KMS client commits;
   # fbdev=1 gives it the text console (Omamobile leaves it off: Plymouth/Hyprland start at once).
   boot.extraModprobeConfig = ''
