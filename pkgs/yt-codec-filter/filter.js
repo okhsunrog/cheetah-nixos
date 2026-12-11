@@ -1,7 +1,8 @@
-// Codecs to hide: AV1 (no BigOcean driver: software only) and, until s5p-mfc takes Chromium's
-// per-NAL H.264 buffers, H.264. What is left for YouTube is VP9, which the MFC decodes.
+// Codecs to hide: AV1 (no BigOcean driver: software only) and VP9 (the MFC decodes it wrong
+// when the width is not a multiple of 64, as YouTube's 854x480; under investigation). What is
+// left for YouTube is H.264, which the MFC decodes at any size.
 (() => {
-  const hidden = /\b(av01|avc1|avc3)\b/i;
+  const hidden = /\b(av01|vp09|vp9)\b/i;
   const veto = (type) => typeof type === 'string' && hidden.test(type);
   const wrapStatic = (cls) => {
     if (!cls || !cls.isTypeSupported) return;

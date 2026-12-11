@@ -1,7 +1,8 @@
 # Chromium with the MFC (s5p-mfc, V4L2 stateful) as its video decoder: nixpkgs builds Chromium on
-# aarch64 with use_v4l2_codec; AcceleratedVideoDecoder is off by default without VA-API. VP9 is
-# decoded in hardware (tested 90/90 frames, zero-copy); H.264 waits for an s5p-mfc fix, AV1 has
-# no decoder: the codec filter extension hides both from YouTube (pkgs/yt-codec-filter).
+# aarch64 with use_v4l2_codec; AcceleratedVideoDecoder is off by default without VA-API. H.264 is
+# decoded in hardware (s5p-mfc skips the AUD-only buffers Chromium sends first); VP9 is wrong at
+# widths not a multiple of 64 and AV1 has no decoder: the codec filter extension hides both from
+# YouTube (pkgs/yt-codec-filter).
 { pkgs, ... }:
 
 let
