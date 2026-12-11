@@ -13,6 +13,7 @@
 #  - patches/ffmpeg-v4l2/0001 (ours): keep timestamps when the caller sets no time base.
 #  - patches/ffmpeg-v4l2/0002 (ours): reopen the decoder when flushed after a drain if the driver
 #    lacks V4L2_DEC_CMD_START (s5p-mfc without the linux-media "s5p-mfc-seek" series).
+#  - patches/ffmpeg-v4l2/0003 (ours): after a flush, drop the frames of packets queued before it.
 #
 # The MFC decoder lists NV12M first, but FFmpeg maps AV NV12 to single-plane V4L2 NV12, so the
 # frames are one dmabuf object (Y at 0, UV at bytesperline * 16-aligned height): the layout
@@ -46,6 +47,9 @@ ffmpeg_9.overrideAttrs (old: {
     # Ours: s5p-mfc has no V4L2_DEC_CMD_START, so after a drain (end of stream) it never decodes
     # again: looping/replaying stalled. Reopen the decoder in that case.
     ../patches/ffmpeg-v4l2/0002-v4l2m2m-reopen-the-decoder-after-a-drain-without-DEC_CMD_START.patch
+    # Ours: after a seek the MFC still returns frames of the old position; Firefox then froze
+    # ~3 s after a backward seek. Drop frames of packets queued before the flush.
+    ../patches/ffmpeg-v4l2/0003-v4l2m2m-drop-frames-decoded-before-a-flush.patch
   ];
   # FATE takes longer on the phone than the build; the patches only touch the v4l2m2m wrapper,
   # which FATE does not exercise.

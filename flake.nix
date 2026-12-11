@@ -50,21 +50,11 @@
       };
       bootImages738 = pkgs.callPackage ./pkgs/boot-images.nix {
         kernel = kernel738; inherit initramfs omamobile;
-        # Omamobile's Type-C bring-up overlays (USB-C-PLAN B4a + B4b): the MAX77759 TCPC node on, the
-        # connector linked to the USB PHY (orientation switch) and to dwc3 (role switch, default
-        # peripheral). B4a alone breaks the gadget here: with a port on the PHY and no
-        # usb-role-switch, dwc3_get_extcon() follows the graph to the connector and defers forever.
-        # tcpci_maxim stays blacklisted until loaded by hand; until then the PHY keeps VBUS forced
-        # valid and dwc3 starts as a peripheral, as before.
-        # suspend-pmic-test: the S2MPG12 main PMIC node on, for its RTC (rtc-s5m: battery-backed
-        # time at boot, alarm wake; its shutdown hook clears the PMIC's restart bits, which
-        # turned poweroff into a reboot). Omamobile ships cheetah with it disabled.
-        # aoc-core-test, audio-amps-test, aoc-sound-test: the AoC (Trusty, GSA, its SysMMU and
-        # mailboxes), the CS35L41 amplifiers on SPI and the AoC sound card (nixos/audio.nix).
-        dtbOverlays = [ "usbc-tcpm-test" "usbc-role-test" "suspend-pmic-test"
-                        "aoc-core-test" "audio-amps-test" "aoc-sound-test" ];
-        # USB PD on: the connector's sink PDOs already match stock (5 V 3 A, 9 V 2.2 A, PPS 5-11 V 3 A).
-        dtbEdits = [ "fdtput -d work/base.dtb /soc@0/usi@10d600c0/i2c@10d60000/usb-typec@25/connector pd-disable" ];
+        # Type-C/PD, the S2MPG12 PMIC (RTC), the AoC and audio are in the DTS now (f65243ea4d).
+        # Thermistor bring-up stages (nix/overlays, from kernel/thermal-artefacts): T1
+        # gnss-pmic-test (pmic-2 on), T2a thermal-ntc-readonly-test, T2b thermal-ntc-test,
+        # T3 + thermal-skin-test. None until the T0 kernel has been booted.
+        dtbOverlays = [ ];
       };
 
       # Driver fixes ahead of kernel738, installed under updates/ (pkgs/kernel-modules.nix).
@@ -91,7 +81,7 @@
         system = "aarch64-linux";
         specialArgs = {
           inherit kernel omamobile floppa-vpn;
-          extraKernelModules = [ kernelModules738 ];
+          extraKernelModules = nixpkgs.lib.optional (import ./kmods/list.nix != [ ]) kernelModules738;
         };
         modules = [ ./nixos/configuration.nix floppa-vpn.nixosModules.default ./nixos/floppa.nix ];
       };

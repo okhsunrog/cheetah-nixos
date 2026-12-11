@@ -37,6 +37,7 @@ stdenv.mkDerivation {
   buildPhase = ''
     runHook preBuild
     for d in mod/*; do
+      [ -d "$d" ] || continue
       make -C ${kernel.dev}/lib/modules/${kernel.modDirVersion}/build \
         M=$PWD/$d ARCH=arm64 CROSS_COMPILE=${stdenv.cc.targetPrefix} \
         -j$NIX_BUILD_CORES modules
@@ -46,6 +47,7 @@ stdenv.mkDerivation {
 
   installPhase = ''
     runHook preInstall
+    mkdir -p $out
     ${lib.concatMapStrings (m: ''
       install -Dm644 mod/${name m.dir}/${m.obj}.ko \
         $out/lib/modules/${kernel.modDirVersion}/updates/${m.obj}.ko

@@ -9,7 +9,8 @@
 { lib, runCommand, fetchurl, dtc, lz4, cpio, android-tools, python3, openssl
 , kernel, initramfs, omamobile
 , dtbEdits ? [ ]          # extra commands on work/base.dtb after the overlays (overlays can't delete)
-, dtbOverlays ? [ ]       # Omamobile bring-up overlays (device/cheetah/overlays/<name>.dtso)
+, dtbOverlays ? [ ]       # bring-up overlays: ours (nix/overlays/<name>.dtso) first, else Omamobile's
+                          # (device/cheetah/overlays/<name>.dtso)
 , bootargs ? "console=tty0 fbcon=font:TER16x32 panic=10 clk_ignore_unused pd_ignore_unused rdinit=/init mem_sleep_default=s2idle loglevel=6 systemd.gpt_auto=0"
 , socIds ? [ "b0:0x9855001" "a0:0x9855000" ]
 , dtboBoardId ? "0x30306"
@@ -34,6 +35,7 @@ let
     echo "6a224754880a57ab9cbd308267cd157d94cf05a1c8cb851aec4090e045d24121  $out" | sha256sum -c --quiet
   '';
   ovDir = "${omamobile}/device/cheetah/overlays";
+  ourOvDir = ../overlays;
 in
 runCommand "cheetah-boot-images-${kernel.modDirVersion}" {
   nativeBuildInputs = [ dtc lz4 cpio android-tools python3 openssl ];
@@ -49,7 +51,8 @@ runCommand "cheetah-boot-images-${kernel.modDirVersion}" {
   ${lib.optionalString (dtbOverlays != [ ]) ''
     ovs=""
     for ov in ${lib.escapeShellArgs dtbOverlays}; do
-      dtc -q -@ -I dts -O dtb -o work/$ov.dtbo ${ovDir}/$ov.dtso
+      src=${ourOvDir}/$ov.dtso; [ -f $src ] || src=${ovDir}/$ov.dtso
+      dtc -q -@ -I dts -O dtb -o work/$ov.dtbo $src
       ovs="$ovs work/$ov.dtbo"
     done
     fdtoverlay -i work/base.dtb -o work/overlaid.dtb $ovs

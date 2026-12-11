@@ -82,9 +82,7 @@ in
     gnome-text-editor
     gnome-calculator
     epiphany          # GNOME Web: the adaptive browser Phosh users usually run
-    chromium
     xdg-user-dirs     # ~/Pictures etc. (Phosh saves screenshots to Pictures/Screenshots)
-    firefox
     mesa-demos
     vulkan-tools
     glmark2
