@@ -6,7 +6,7 @@
   { dir = "drivers/usb/typec/tcpm"; obj = "tcpci"; }           # SOP' only as VCONN source
   { dir = "drivers/power/supply"; obj = "max77759_charger"; }  # stock-like step-charging tiers
   { dir = "drivers/power/supply"; obj = "pca9468_charger"; }   # PPS start, tiers, unplug
-  # skip data before the H.264 sequence header (Chromium), DEC_CMD_START
+  # H.264 from Chromium, VP9 stride, resolution change, drain/START
   { dir = "drivers/media/platform/samsung/s5p-mfc"; obj = "s5p-mfc"; kbuild = ''
       obj-m += s5p-mfc.o
       s5p-mfc-y += s5p_mfc.o s5p_mfc_intr.o s5p_mfc_dec.o s5p_mfc_enc.o s5p_mfc_ctrl.o s5p_mfc_pm.o

@@ -10,6 +10,13 @@
 #  - v4l2-exynos/0001: skip the decoder for H.264 profiles it does not report (no-op until
 #    s5p-mfc reports V4L2_CID_MPEG_VIDEO_H264_PROFILE on the decoder).
 #  - v4l2-exynos/0002: requeue the empty capture buffer after a drain (stalls after seeks on MFC).
+#  - patches/ffmpeg-v4l2/0001 (ours): keep timestamps when the caller sets no time base.
+#  - patches/ffmpeg-v4l2/0002 (ours): reopen the decoder when flushed after a drain if the driver
+#    lacks V4L2_DEC_CMD_START (s5p-mfc without the linux-media "s5p-mfc-seek" series).
+#
+# The MFC decoder lists NV12M first, but FFmpeg maps AV NV12 to single-plane V4L2 NV12, so the
+# frames are one dmabuf object (Y at 0, UV at bytesperline * 16-aligned height): the layout
+# Firefox's importer assumes (it ignores a second object, NV12M would come out garbled).
 #
 # Same variant as nixpkgs' ffmpeg_9 ("small"), the one Firefox's wrapper puts on its library
 # path; only FFmpeg itself is rebuilt.
@@ -32,6 +39,13 @@ ffmpeg_9.overrideAttrs (old: {
       "sha256-TZCErnUcxCFFTUGL22GPNhLOXZZ4kQu4sOmy95f9bL8=")
     (le "v4l2-exynos/0002-libavcodec-v4l2m2m-queue-the-empty-capture-buffer-again-after-a-drain.patch"
       "sha256-7YEnvQl52mH1vrAhoQg/g8/BzG4Dfk7LLDC7VMagsGg=")
+    # Ours: Firefox sets no time base on its V4L2 decoder, which turned every output pts into
+    # AV_NOPTS_VALUE (Firefox then shows none of the frames). Raspberry Pi's fork avoids this
+    # with its own pts tracking.
+    ../patches/ffmpeg-v4l2/0001-v4l2m2m-pass-pts-through-without-a-time-base.patch
+    # Ours: s5p-mfc has no V4L2_DEC_CMD_START, so after a drain (end of stream) it never decodes
+    # again: looping/replaying stalled. Reopen the decoder in that case.
+    ../patches/ffmpeg-v4l2/0002-v4l2m2m-reopen-the-decoder-after-a-drain-without-DEC_CMD_START.patch
   ];
   # FATE takes longer on the phone than the build; the patches only touch the v4l2m2m wrapper,
   # which FATE does not exercise.

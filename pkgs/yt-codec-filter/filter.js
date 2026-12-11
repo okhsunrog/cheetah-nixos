@@ -1,8 +1,7 @@
-// Codecs to hide: AV1 (no BigOcean driver: software only) and VP9 (the MFC decodes it wrong
-// when the width is not a multiple of 64, as YouTube's 854x480; under investigation). What is
-// left for YouTube is H.264, which the MFC decodes at any size.
+// Codecs to hide: AV1 (no BigOcean driver: software only). YouTube then serves VP9 (up to 4K;
+// the MFC takes up to 4096x2304) or H.264, both decoded by the MFC.
 (() => {
-  const hidden = /\b(av01|vp09|vp9)\b/i;
+  const hidden = /\bav01\b/i;
   const veto = (type) => typeof type === 'string' && hidden.test(type);
   const wrapStatic = (cls) => {
     if (!cls || !cls.isTypeSupported) return;
