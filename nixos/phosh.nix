@@ -68,9 +68,11 @@ in
     group = "users";
     phocConfig.outputs."DSI-1".scale = 3.5;
   };
-  # Display (gs-decon, KMS only) and GPU (panthor, render only) are separate DRM devices, and
-  # Mesa's kmsro doesn't know gs-decon: without this wlroots finds no renderer for the KMS
-  # device and falls back to pixman (~50 % CPU). Render on panthor, scan out on gs-decon.
+  # Display (gs-decon, KMS only) and GPU (panthor, render only) are separate DRM devices.
+  # wlroots renders through the KMS device's render node, and gs-decon has none, so without
+  # this it falls back to pixman (~50 % CPU). Mesa itself pairs them fine: GBM/EGL on
+  # /dev/dri/card2 gives "Mali-G710 MC7 (Panfrost)" through its kmsro fallback (Mesa 26.3),
+  # so compositors that render through GBM on the primary node (KWin, Mutter) need nothing.
   systemd.services.phosh.environment = {
     WLR_RENDER_DRM_DEVICE = "/dev/dri/renderD128";
     WLR_RENDERER = "gles2";
