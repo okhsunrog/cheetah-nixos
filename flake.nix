@@ -59,7 +59,10 @@
         # suspend-pmic-test: the S2MPG12 main PMIC node on, for its RTC (rtc-s5m: battery-backed
         # time at boot, alarm wake; its shutdown hook clears the PMIC's restart bits, which
         # turned poweroff into a reboot). Omamobile ships cheetah with it disabled.
-        dtbOverlays = [ "usbc-tcpm-test" "usbc-role-test" "suspend-pmic-test" ];
+        # aoc-core-test, audio-amps-test, aoc-sound-test: the AoC (Trusty, GSA, its SysMMU and
+        # mailboxes), the CS35L41 amplifiers on SPI and the AoC sound card (nixos/audio.nix).
+        dtbOverlays = [ "usbc-tcpm-test" "usbc-role-test" "suspend-pmic-test"
+                        "aoc-core-test" "audio-amps-test" "aoc-sound-test" ];
         # USB PD on: the connector's sink PDOs already match stock (5 V 3 A, 9 V 2.2 A, PPS 5-11 V 3 A).
         dtbEdits = [ "fdtput -d work/base.dtb /soc@0/usi@10d600c0/i2c@10d60000/usb-typec@25/connector pd-disable" ];
       };
