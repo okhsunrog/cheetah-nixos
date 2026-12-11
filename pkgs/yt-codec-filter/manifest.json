@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "cheetah codec filter",
+  "version": "1.0",
+  "description": "Hides codecs the phone cannot decode in hardware from YouTube, so it serves one it can (VP9 on the MFC).",
+  "content_scripts": [{
+    "matches": ["*://*.youtube.com/*", "*://*.youtube-nocookie.com/*"],
+    "js": ["filter.js"],
+    "run_at": "document_start",
+    "world": "MAIN",
+    "all_frames": true
+  }]
+}
