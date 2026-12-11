@@ -115,6 +115,9 @@ in
   environment.systemPackages = with pkgs; [
     vim htop usbutils pciutils i2c-tools evtest dtc e2fsprogs file lsof strace tmux git
     zellij rio.terminfo
+    # debugging and measuring on the phone itself
+    binutils psmisc jq grim wl-clipboard iw sqlite ripgrep powertop stress-ng bc libinput
+    (python3.withPackages (p: [ p.numpy ]))
   ];
 
   # Swap in compressed RAM only (no swap on the UFS). The sysctls are the usual ones for zram:
