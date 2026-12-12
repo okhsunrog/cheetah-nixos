@@ -119,6 +119,9 @@ in
     # The boot images carry these (cheetah.boot.bootargs ++ boot.kernelParams).
     boot.consoleLogLevel = lib.mkDefault 6;
 
+    # pocketboot list / boot-next / menu-next-boot / kexec on the running system.
+    environment.systemPackages = lib.optional (cfg.initramfs.pocketboot && pocketboot != null) pocketboot;
+
     system.build.cheetahInitramfs = buildPkgs.callPackage ../pkgs/initramfs.nix {
       inherit omamobile crossMusl;
       authorizedKeys = ../keys/authorized_keys;
