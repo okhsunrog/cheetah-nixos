@@ -14,6 +14,18 @@
     enable = true;
     autostart = true;
     users = [ "okhsunrog" ];
-    guiPackage = floppa-vpn.lib.mkClient { inherit pkgs; };
+    # The pinned client predates gui-settings.json. Set the Tauri window
+    # hint at creation so GTK never allocates a client-side title bar.
+    # Only the phone GUI changes. Keep the existing dependency artifacts.
+    guiPackage = (floppa-vpn.lib.mkClient { inherit pkgs; }).override (old: {
+      src = pkgs.applyPatches {
+        name = "floppa-phone-source";
+        inherit (old) src;
+        postPatch = ''
+          substituteInPlace floppa-client/src-tauri/tauri.conf.json5 \
+            --replace-fail 'fullscreen: false,' 'fullscreen: false, decorations: false,'
+        '';
+      };
+    });
   };
 }
