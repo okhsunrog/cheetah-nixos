@@ -100,7 +100,10 @@
           floppa-vpn.nixosModules.default
           ./nixos/floppa.nix
           cheetah-shell.nixosModules.default
-          { services.cheetah-shell = { enable = true; user = "okhsunrog"; }; }
+          {
+            services.cheetah-shell = { enable = true; user = "okhsunrog"; };
+            systemd.services.cheetah-shell.serviceConfig.WorkingDirectory = "~";
+          }
         ];
       };
       # Default: the 7.3.8 rebase (booted 2026-12-09); rc6 kept as cheetah-rc6.
