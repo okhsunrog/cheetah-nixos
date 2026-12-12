@@ -125,8 +125,8 @@
     "linux-cheetah-mods": {
       "flake": false,
       "locked": {
-        "lastModified": 1797031304,
-        "narHash": "sha256-zDfIf2Q7Y177pgiqR6BNKsWw0TMgjtbDJKwyZ+1W1pE=",
+        "lastModified": 1797043733,
+        "narHash": "sha256-sNeU3xEBdqq0ENBhN9p2dFQGP78if2bjgDMrxiCukgc=",
         "path": "/home/okhsunrog/cheetah_dev/kernel/kmods-src",
         "type": "path"
       },
@@ -187,11 +187,11 @@
     "pocketboot": {
       "flake": false,
       "locked": {
-        "lastModified": 1797042583,
-        "narHash": "sha256-i3yX5y9VaKJkTE8ZW8fr1h7U0FKkxBPitV6atH2hSjc=",
+        "lastModified": 1797043005,
+        "narHash": "sha256-2BJ0zgxyf3ptgx9v7vUBW7GofuVj1d++CNAMObfFrUU=",
         "ref": "refs/heads/main",
-        "rev": "44a9a5a5488280a4d351879aed0d9d496743454e",
-        "revCount": 3,
+        "rev": "a3f6dc7e8a7d7cd1700d919a27f2442e145cb842",
+        "revCount": 4,
         "type": "git",
         "url": "file:///home/okhsunrog/code/rust/pocketboot"
       },
