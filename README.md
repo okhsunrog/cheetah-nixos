@@ -46,6 +46,44 @@ The patterns are 16-bit sRGB PNGs. The three horizontal sections of
 `gradient.png` use 256, 1024 and 1440 different grey levels. Viewing software
 may reduce them to 8 bits.
 
+## Passive S6E3HC4 transition history
+
+On a kernel with the GS201 wake recorder, first save the history while
+the fault is visible. This reads memory only. Keep the screen on the
+same image for the external photo and the separate panel snapshot.
+
+```sh
+umask 077
+ssh root@cheetah.local cat /sys/kernel/debug/1c2c0000.dsi/wake_history > "$dir/wake.txt"
+cargo run --locked -- wake "$dir/wake.txt"
+```
+
+This file belongs to the DSIM host. The panel registers below are in
+the sibling directory ending in `.dsi.0`. The recorder keeps the last
+eight sleep attempts in RAM, up to 128 events per attempt. It starts
+at panel disable and includes the black frame, the panel enable path
+and the first plane after enable. Reboots clear it. An in-progress
+transition can be incomplete. A nonzero dropped count marks truncation.
+
+Each row starts with a monotonic timestamp in nanoseconds. A `tx` row
+contains the DSIM transfer result, the transfer duration in microseconds
+and up to six bytes of a DCS write, or the `pps` marker. Negative results
+are errors. A positive result reports that the host sent the packet.
+The panel may still have ignored a command. The controller records
+shadow request masks in hex and frame start and done counters in decimal.
+A latch value of 1 means that the driver observed the latch at frame
+done. A successful wait has value 0. The timestamps use the kernel's
+monotonic clock, which excludes system suspend.
+
+The report shows the last Display Off (28) and AMP (F4 50) to Sleep In
+(10), time between sleep and prepare, delay to Sleep Out (11), the
+black frame, Display On (29), the first brightness command (51) and
+the first plane completion. The `tx35_us` field measures the TE On transfer in microseconds.
+The remaining intervals are start-to-start in milliseconds.
+A dash indicates missing or reversed endpoints. Keep the original file
+to examine the full sequence. Use an optical observation to classify
+the appearance of the screen.
+
 ## Linux panel readback
 
 With the display awake, capture the suspected fault **before** cycling

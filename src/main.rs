@@ -8,6 +8,7 @@ use std::{
 };
 
 mod patterns;
+mod wake;
 
 #[derive(Parser)]
 struct Cli {
@@ -31,6 +32,8 @@ enum Cmd {
         #[arg(long)]
         banks: Option<PathBuf>,
     },
+    /// Summarize passive GS201 sleep and wake history from debugfs.
+    Wake { history: PathBuf },
     /// Report per-channel register changes.
     Diff { before: PathBuf, after: PathBuf },
     /// Generate 1440x3120 16-bit RGB PNGs.
@@ -71,6 +74,11 @@ fn run() -> Result<()> {
                     ["Red", "Green", "Blue"].map(|ch| t.values[ch].last().unwrap())
                 );
             }
+        }
+        Cmd::Wake { history } => {
+            let raw =
+                fs::read_to_string(&history).with_context(|| history.display().to_string())?;
+            wake::report(&raw, &mut out)?;
         }
         Cmd::Diff { before, after } => {
             let rows = diff(&read(&before)?, &read(&after)?)?;

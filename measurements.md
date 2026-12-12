@@ -181,3 +181,105 @@ read 1717171717 and AMP read 70 with the screen on. These are digital
 register values. Voltage, luminance and the actual appearance of this
 sample were not measured. Capture a visually confirmed dark case and
 the recovered screen under matching conditions before inferring a cause.
+
+## First soft wake after boot, generation 70
+
+On 2026-12-13 the Pixel 7 Pro reproduced the transition from normal
+shadows to crushed shadows. This run used the same kernel image, system
+packages and installed shell as generation 69. The out-of-tree display
+modules were built from linux-omamobile branch cheetah-7.3.8, commit
+b3d99c0e01. Both loaded ELF build IDs matched. The passive
+[DSIM history](README.md#passive-s6e3hc4-transition-history) was active.
+The original fault also occurred without the recorder on generation 69.
+
+### Reproduction
+
+The original log showed a first Power blank at 354.089 s of uptime,
+a wake at 356.192 s and a 60 → 120 → 60 Hz transition. For the replay
+we used one 432 × 936 fullscreen SHM client, the same six-column grid
+as Cheetah Shell's `frame-client --levels`, a Pixel 8 Pro USB webcam,
+Natural, XR24, 1440 × 3120 and DBV 921. A timer replayed the previous
+boot's interactive intervals using synthetic input. The client
+resubmitted the same image every 13 ms during the active part of each
+interval, stopping 1.75 s before its end. These were the target
+120 Hz intervals in seconds since boot.
+
+```text
+225.250–231.552  231.751–241.014  241.652–244.856
+245.028–261.085  262.008–264.153  265.452–297.074
+311.671–318.285  335.965–340.881  341.788–347.620
+```
+
+The client made 5276 updates. At 353.897 s the panel was at 60 Hz and
+vblank was off. The shell reported off at 354.125 s and on at 356.228 s.
+We had held the Power key for 179 ms, waited for panel_asleep=1, waited
+another 2100 ms, then pressed it for 236 ms. The cover was swiped away
+after wake. The interval between kernel sleep_end and prepare_begin was
+2197 ms. These two pairs of timestamps refer to different operations.
+
+The camera recorded 5 samples/s across the blank. The shadow statistic
+was (Y40 − Y0) / (Y96 − Y0) using median samples of the grey patches.
+The same camera viewed the same grid in each measurement. The score is
+relative and depends on exposure, white balance and crop. The transition
+is bounded by the last visible grid before blank and the first stable
+grid after the cover. The optical recording cannot resolve which DSI
+command caused it.
+
+| State or intervention | Shadow ratio |
+| --- | ---: |
+| Before the first Power blank | 0.548 |
+| First soft wake, stable sample | 0.283 |
+| Rewrite DBV 921 | 0.285 |
+| Pixel off via brightness 0, restore DBV | 0.310 |
+| Display off and on via bl_power without Sleep In | 0.303 |
+| Park DECON and restore KMS with screen_off=1, no panel sleep | 0.310 |
+| Another ordinary soft wake | 0.276 |
+| Reset GPIO on one blank with soft_sleep=N | 0.519 |
+| Three more soft wakes with soft_sleep=Y | 0.552, 0.518, 0.549 |
+| Second workload replay in the same boot | 0.517 |
+
+After recovery the same timers ran with a 559 s offset, again producing
+5276 updates. The shell's off and on messages were 2.107 s apart by
+journal timestamps. Shadows stayed normal. The workload alone did not
+reliably trigger the change. Comparing first wakes across boots still
+requires further samples.
+
+The user also saw the fault. The XR24 framebuffer matched across all
+these samples (SHA-256 `8b50d60ad77095b6c5f9408dbcec32e0b78380c18abfedc7d2fcde92756c336b`).
+Both matrices were bypassed. All 65, 65 and 4913 DRM LUT entries matched
+Natural. These checks cover DRM property contents, not SRAM. All 19
+panel fields matched between the faulty first wake and the first good
+soft wake after recovery, including 0F = 80. VDDI, VDDD and VCI used
+dummy regulators. A GPIO reset does not establish a supply power cycle.
+
+### Driver observations
+
+| Cycle | Appearance | TE On 35 transfer, µs | Black request to start, ms | Black done to 29, ms |
+| --- | --- | ---: | ---: | ---: |
+| 1, reset at shell startup | Normal | 5 | 1.134 | 0.350 |
+| 2, first soft wake | Dark | 816 | 15.224 | 0.288 |
+| 3, soft wake | Dark | 10 | 6.422 | 0.360 |
+| 4, forced reset | Normal | 6 | 2.542 | 0.285 |
+| 5, soft wake | Normal | 6 | 3.329 | 0.321 |
+| 6, soft wake | Normal | 536 | 14.512 | 0.306 |
+| 7, soft wake | Normal | 5 | 1.842 | 0.303 |
+| 8, second workload replay | Normal | 4 | 1.242 | 0.306 |
+
+The 94 recorded transfer results and prefixes matched, with no dropped
+events. The history includes the first six bytes of a DCS command and
+a marker for the DSC PPS. In both appearances DECON recorded the black
+frame latch and completion before Display On (29) and a successful
+brightness command (51 03 99) before the first plane latch. A long
+TE On transfer also occurred on a good wake. Host transfer time includes
+scheduling delays.
+
+Each cycle had **two** Display Off (28) sequences. In Linux
+`drm_panel_disable()` first calls `backlight_disable()`. The S6E3HC4
+backlight handler sends 28 and lowers VREG and AMP. The panel disable
+callback then sends that whole sequence again. On the first faulty
+transition the last AMP write (F4 50) and Sleep In (10) started 16 µs
+apart. In Google's display-samsung-6.1 S6E3HC4 disable path the driver
+waits for vsync after the display-off sequence before Sleep In. A useful
+controlled comparison would isolate duplicate suppression from the wait.
+The repeated sequence also occurs with normal shadows, so the trace
+alone cannot attribute the symptom to it.
