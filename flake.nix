@@ -101,7 +101,11 @@
           ./nixos/floppa.nix
           cheetah-shell.nixosModules.default
           {
-            services.cheetah-shell = { enable = true; user = "okhsunrog"; };
+            services.cheetah-shell = {
+              enable = true;
+              user = "okhsunrog";
+              package = cheetah-shell.packages.${build}.phone;
+            };
             systemd.services.cheetah-shell.serviceConfig.WorkingDirectory = "~";
           }
         ];
