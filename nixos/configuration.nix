@@ -28,7 +28,7 @@ in
   # Thermistor bring-up stages (overlays/, from kernel/thermal-artefacts): T1 gnss-pmic-test
   # (pmic-2 on), T2a thermal-ntc-readonly-test, T2b thermal-ntc-test, T3 + thermal-skin-test.
   # None until the T0 kernel has been booted.
-  cheetah.boot.dtbOverlays = [ "thermal-ntc-readonly-test" ];
+  cheetah.boot.dtbOverlays = [ "thermal-ntc-test" ];
   hardware.enableRedistributableFirmware = false;
   hardware.firmware = [ (pkgs.callPackage ../pkgs/firmware.nix { }) ];
   # The kernel has no FW_LOADER_COMPRESS: keep the files uncompressed.
