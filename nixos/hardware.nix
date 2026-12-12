@@ -103,9 +103,13 @@ in
     # feedbackd drives the CS40L26 haptics (before 73-seat-late turns uaccess into an ACL).
     ACTION!="remove", SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT}=="1", SUBSYSTEMS=="input", ATTRS{name}=="cs40l26_vibra", TAG+="uaccess", ENV{FEEDBACKD_TYPE}="vibra"
 
-    # USB host (overlays/usb-host-internal): the port is dual-role with Try.SNK, as on
-    # Android: a device (Rd) makes the phone a source and host, a charger or a laptop makes it
-    # a sink and device. Force one with /sys/class/typec/port0/port_type (sink|source).
+    # USB host (overlays/usb-host-internal): the port starts as a sink and turns dual-role with
+    # Try.SNK once the system is up (cheetah-usb-dual below), as on Android: a device (Rd) makes
+    # the phone a source and host, a charger or a laptop a sink and device. Straight to dual at
+    # boot broke the laptop link: a PD laptop port hard-resets right after its
+    # Source_Capabilities, mid-enumeration, and dwc3 stayed stuck until rebound. Switching
+    # sink -> dual later keeps an attached link. Force a role with port_type (sink|source).
+    ACTION=="add", SUBSYSTEM=="typec", KERNEL=="port0", ATTR{port_type}="sink"
 
     # The phone's own Bluetooth and Wi-Fi addresses (the chips come up with placeholders).
     ACTION=="add", SUBSYSTEM=="bluetooth", KERNEL=="hci[0-9]*", DRIVERS=="hci_uart_bcm", TAG+="systemd", ENV{SYSTEMD_WANTS}+="cheetah-bt-addr@%k.service"
@@ -117,6 +121,17 @@ in
   boot.kernelModules = [ "i2c-dev" ];
   # POWER-Z KM003C: an early (71-) rule so uaccess gives the seat's user the device.
   services.udev.packages = [ (pkgs.callPackage ../pkgs/km003c-udev { }) ];
+
+  systemd.services.cheetah-usb-dual = {
+    description = "Turn the USB-C port dual-role once the system is up";
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = { Type = "oneshot"; RemainAfterExit = true; };
+    script = ''
+      sleep 15
+      p=/sys/class/typec/port0/port_type
+      [ -w "$p" ] && echo dual > "$p"
+    '';
+  };
 
   systemd.services."cheetah-bt-addr@" = {
     description = "Set the Bluetooth address of %i from the bootloader";
