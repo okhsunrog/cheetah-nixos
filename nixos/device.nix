@@ -44,8 +44,8 @@ in
           "console=tty0" "fbcon=font:TER16x32" "panic=10" "clk_ignore_unused" "pd_ignore_unused"
           "rdinit=/init" "mem_sleep_default=s2idle" "systemd.gpt_auto=0"
           # No default CMA area: under ABL's layout reserving its 384 MiB fails anyway; after a
-          # kexec it succeeds (at 0x9d000000) and DMA from it broke USB (dwc3 never answered the
-          # host) and the display (swiotlb bounces). Same memory map either way with cma=0.
+          # kexec it succeeds at 0x9d000000 and gs-decon runs out of swiotlb bounce buffers.
+          # Keep the default area disabled on both paths. Device-specific pools remain.
           "cma=0"
         ];
         description = ''
