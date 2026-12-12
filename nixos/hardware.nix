@@ -59,6 +59,11 @@ in
     value.source = "${dir}/omamobile-${n}.conf";
   }) files);
 
+  # Keep factory calibration mutable and specific to the installed panel.
+  systemd.tmpfiles.rules = [
+    "d /var/lib/cheetah-color 0750 root video -"
+  ];
+
   # Display: the DSI host may send DCS to the panel (brightness 0x51; proven in Omamobile's
   # DISPLAY-PLAN D2). Screen off: stop DECON's frames and sleep the panel (screen_off=2). Their
   # panel driver also held it in reset and removed its supplies, a full power-down that flashed an
@@ -66,7 +71,7 @@ in
   # after display off and keeps the supplies, as Android does on a normal blank.
   boot.extraModprobeConfig = ''
     options gs_dsim_cmd allow_tx=1
-    options gs_decon screen_off=2
+    options gs_decon screen_off=2 dqe=3
     # Omamobile's MAX77759 bring-up list minus tcpci_maxim: the GPIO cell drives the external
     # VBUS boost and the input switch (host mode), not described yet.
     blacklist gpio_max77759
@@ -78,6 +83,7 @@ in
   '';
 
   services.udev.extraRules = ''
+    ACTION=="add", SUBSYSTEM=="backlight", KERNEL=="1c2c0000.dsi.0", RUN+="${pkgs.coreutils}/bin/chgrp video /sys%p/brightness", RUN+="${pkgs.coreutils}/bin/chmod g+w /sys%p/brightness"
     # Storage guard, continued after the initramfs: the main LUN's whole-disk node stays
     # inaccessible, and desktop tools (udisks, gvfs) never touch any UFS partition.
     SUBSYSTEM=="block", KERNEL=="sda", MODE="0000", ENV{UDISKS_IGNORE}="1"

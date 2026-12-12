@@ -40,7 +40,7 @@ in
   boot.extraModprobeConfig = ''
     options gs_decon fbdev=1
   '';
-  # The panel's backlight refuses writes from systemd-backlight (EPERM); nothing to restore.
+  # The shell restores the panel level after login, including the ambient-light policy.
   systemd.suppressedSystemUnits = [
     "systemd-backlight@.service"
     # loadkeys gets EIO once Phosh holds tty1 in graphics mode; no text console keymap needed.
