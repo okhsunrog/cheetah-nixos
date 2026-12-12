@@ -1,0 +1,79 @@
+# cheetah-color
+
+Host tools for the Pixel 7 Pro (GS201, SDC S6E3HC4). The reader understands
+the DQE part of Google's DisplayColor protobuf. Unknown fields are skipped.
+It does not print the serial, re-encode profiles or install anything.
+
+## Capture stock Android
+
+Use the rooted cheetah with KernelSU BusyBox. Choose an explicit ADB serial.
+Keep an animation running on the display while collecting. Slow scrolling in
+Display settings worked for SDR. The Enhanced HDR brightness preview supplies
+a reproducible mixed HDR/SDR case. Keep brightness and the selected mode
+constant throughout a sample.
+
+```sh
+umask 077
+scripts/android-snapshot "$serial" "$dir/adaptive"
+adb -s "$serial" exec-out su -c 'cat /mnt/vendor/persist/display/factory_cal0.pb' > "$dir/factory.pb"
+cargo run --locked -- inspect "$dir/factory.pb"
+cargo run --locked -- match "$dir/adaptive" "$dir/factory.pb"
+cargo run --locked -- diff "$dir/adaptive" "$dir/natural"
+cargo run --locked -- patterns "$dir/new-patterns"
+```
+
+Keep these files private and outside the checkout. The generic profile is
+`/vendor/etc/display_golden_sdc-s6e3hc4_cal0.pb`. A successful decode only
+identifies the model. It does not verify that a file belongs to this unit.
+
+The script only reads a fixed set of DQE0 and active DPP debugfs entries,
+plus display metadata. It mounts debugfs read-only in a private mount
+namespace if needed. No clock tree walk or direct physical memory access.
+Self-refresh can yield zero bytes. The parser rejects empty, truncated,
+out-of-order and mixed-metadata captures. Sequential debugfs reads are not
+an atomic snapshot. A block reported off while DECON is idle can be misleading.
+
+`match` shows sum of absolute differences, target name and indexing, followed
+by changed/usable samples and maximum delta at a zero-based index for R, G
+and B. The alternative CGC order swaps the red and blue input axes, keeping
+the output channels intact. Live CGC reads can contain 0xdeadc0de. The tool
+excludes these holes, reports coverage, and never fills in the missing
+values. Other in-range samples can also be unstable. A low score with
+partial coverage cannot identify a factory transform.
+
+The patterns are 16-bit sRGB PNGs. The three horizontal sections of
+`gradient.png` use 256, 1024 and 1440 different grey levels. Viewing software
+may reduce them to 8 bits.
+
+## Linux scanout test
+
+Build `scripts/kms-test.c` for the phone with libdrm headers. It uses direct
+DRM ioctls and no libdrm runtime. Run with Cheetah Shell stopped, fbdev
+active and the GS201 KMS driver loaded with the corresponding dqe level.
+The tool owns the whole display during each run. It restores bypass and
+returns control to the console on normal exit.
+
+```sh
+"$CC" -O2 -Wall -Wextra -Werror -I"$DRM_INCLUDE" scripts/kms-test.c -o kms-test
+./kms-test lut      # dqe=2 or 3, 8-bit scanout
+./kms-test ten      # dqe=3, also switch to XR30 and AR30
+./kms-test visual   # dqe=3, four seconds per step
+./kms-test sleep    # dqe=3, screen_off=2, disable CRTC and wake from AR30
+```
+
+In portrait, look for red, green and blue from left to right and a smooth
+black-to-white ramp below. Identity must look like bypass. Only the red
+channel should disappear during the third step. Check the physical output
+with a second camera, since a framebuffer capture precedes DQE. Check
+`panel_asleep`, `refresh_hz`, `flips_late` and `flip_timeouts` under
+`/sys/devices/platform/soc@0/1c240000.display-controller/stats` as well.
+
+## Validation
+
+```sh
+cargo test --locked
+cargo clippy --locked --all-targets -- -D warnings
+shellcheck scripts/android-snapshot
+```
+
+See [the Pixel measurements](measurements.md) for what has been verified.

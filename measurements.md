@@ -1,0 +1,94 @@
+# Pixel 7 Pro color measurements, 2026-12-12
+
+## Android CP4A.261205.008.B2
+
+The Android system ran at 1080×2340. The Settings SDR page reported SRGB
+with ENHANCE for Adaptive and COLORIMETRIC for Natural. In a live Adaptive
+register dump the primary plane used RA24, DPP0 IO was 0xc0, GLOBAL_CON
+was 0x00100113, DATA_PATH_CON_0 was 0x30b1 and DQE size was 0x09240438.
+This is 8-bit storage feeding a 10-bit internal path with display dither.
+
+| DQE0 stage | Adaptive | Natural | Natural with Night Light 4000 K |
+|---|---|---|---|
+| Gamma and linear matrices | off | off | off |
+| Degamma | off | on | on |
+| CGC | on | on | on |
+| Regamma | on | on | on |
+| CGC and display dither | 0x45 and 0xa5 | 0x45 and 0xa5 | 0x45 and 0xa5 |
+
+In these three captures regamma matched the device's BM_NOMINAL
+REGAMMA_TARGET_GREY_TRACKING at all 195 channel samples. This comparison
+used the private persist profile. Plane 0 and plane 2 EOTF, gamut and OETF
+were off in the SDR captures.
+
+CGC did **not** produce a reliable table. Twelve consecutive reads of the
+same scene yielded 12,970 out of 14,739 entries with only one distinct
+in-range value at each index. The remaining 1,769 positions disagreed
+even after rejecting the 0xdeadc0de pattern. No conclusion about a specific
+factory CGC target, interpolation or the Night Light implementation follows
+from these data. Obtain the submitted DRM property blobs or the HWC input
+before trying to reproduce that transform.
+
+## Enhanced HDR brightness
+
+The Settings preview contains a standard and an HDR image. Manual screen
+brightness was 76 throughout. The values below come from SurfaceFlinger,
+DisplayManager and panel0-backlight, without a photometer. SDR white was
+296.876648 nits in every reading. The displayed peak is a software target.
+
+| Enabled | Boost | HDR layer reported | Display target, nits | Panel DBV |
+|---|---:|---|---:|---:|
+| no | 1 | no | 296.88 | 1012 |
+| yes | 0 | yes | 296.88 | 1012 |
+| yes | 0.25 | yes | 315.76 | 1076 |
+| yes | 0.5037461 | yes | 373.56 | 1274 |
+| yes | 0.75 | yes | 466.87 | 1593 |
+| yes | 1 | yes | 599.08 | 2044 |
+
+For this preview the five enabled points fit
+`target = SDR_white + intensity² × (allowed_peak − SDR_white)` within
+0.01 nit. The endpoints and midpoint came from the UI. The 25% and 75%
+points were set through the observed secure setting. Both HDR keys were
+absent before the test and removed again afterwards. The effective settings
+returned to enabled and 1.0.
+
+Between the UI midpoint and maximum, plane 2 and plane 4 OETF Y tables
+changed at 31 of 33 points each. Plane assignments varied across captures.
+The preview used a temporary touch indicator to keep frames flowing. Some
+DECON dumps showed a reset or idle state despite the active UI. Do not
+infer a global DQE bypass policy from those dumps.
+
+For Cheetah Shell keep enablement distinct from the intensity slider. Take
+the allowed peak from content, thermal and panel constraints. Apply the
+boost only when HDR participates in the frame and compensate SDR layers
+so ordinary UI white stays stable. The Rust helper models the measured
+interpolation only. It does not control brightness or implement tone mapping.
+
+## Linux 7.3.8-cheetah
+
+The running NixOS generation 55 had a two-resource DT. A temporary
+out-of-tree build against its exact kernel development output supplied the
+two GS201 addresses for this board only. The in-tree driver requires the
+named DT resources for opt-in modes. The updated DTB was cross-compiled
+and validated locally. No boot image or NixOS generation was installed.
+
+After parking the stock Linux driver, stage=0 dqe=1 read DATA_PATH_CON_0
+0xb1, GLOBAL_CON 0x133, DPP0 IO 0x80 and nine zero DQE control registers.
+This is a handover reading after Linux ran, not a cold bootloader sample.
+
+A Pixel 8 Pro in USB webcam mode observed the real 1440×3120 panel. With
+8-bit internal processing, identity LUTs caused repeated grey ramps. Using
+10-bit DPP and DECON processing plus DQE display dither 0xa5 fixed that
+even with XR24 buffers. DMA ID 19 produced wrong colors and an alpha-
+dependent result. ID 16 (BGRA1010102 in DMA byte order) gave the intended
+RGB bars and smooth ramp with both XR30 and AR30. Primary blending is
+disabled. Turning off red in GAMMA_LUT extinguished the red bar and turned
+grey into cyan. Removing the tables restored grey.
+
+The test rejected short degamma and gamma blobs and a non-shared degamma.
+The sleep run disabled the CRTC from AR30 with both tables, observed
+60 Hz, masked trigger and panel_asleep=1, woke to XR30 and returned to
+XR24 at 120 Hz. No late flips or timeouts were reported. The camera
+verifies gross channel and gradient behavior only. This does not establish
+color accuracy, the number of optically distinguishable levels or HDR
+support in the Linux compositor.
