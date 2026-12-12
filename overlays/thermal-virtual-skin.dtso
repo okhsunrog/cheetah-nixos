@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: MIT
+/*
+ * Thermal bring-up, after thermal-ntc-test (T2b): the stock skin estimate as
+ * virtual sensors (drivers/thermal/thermal-virtual.c), report-only zones for
+ * now. Formulas from stock's vendor/etc/thermal_info_config.json (CP4A):
+ *   skin-gnss-disp     .58 gnss-tcxo + .42 disp     - 0.450 C
+ *   skin-usb2-quiet    .559 usb-pwr2 + .441 quiet   - 1.771 C
+ *   skin-quiet-usb2    .9 quiet + .1 usb-pwr2       - 1.200 C
+ *   skin-neutral-quiet .378 neutral + .622 quiet    - 0.453 C
+ *   virtual-skin       maximum of those four (stock VIRTUAL-SKIN)
+ *   virtual-skin-charge .35 qi + .65 quiet          - 0.650 C (VIRTUAL-SKIN-CHARGE)
+ * Zone names stay under THERMAL_NAME_LENGTH (20). Uses the zone labels of
+ * thermal-ntc-test, so it comes after it in cheetah.boot.dtbOverlays.
+ */
+/dts-v1/;
+/plugin/;
+
+&{/} {
+	skin_gnss_disp: thermal-virtual-gnss-disp {
+		compatible = "thermal-virtual-sensor";
+		#thermal-sensor-cells = <0>;
+		thermal-zones-in = <&gnss_tcxo_tz>, <&disp_tz>;
+		aggregation = "weighted-sum";
+		coefficients = <580 420>;
+		offset-millicelsius = <(-450)>;
+	};
+
+	skin_usb2_quiet: thermal-virtual-usb2-quiet {
+		compatible = "thermal-virtual-sensor";
+		#thermal-sensor-cells = <0>;
+		thermal-zones-in = <&usb_pwr2_tz>, <&quiet_tz>;
+		aggregation = "weighted-sum";
+		coefficients = <559 441>;
+		offset-millicelsius = <(-1771)>;
+	};
+
+	skin_quiet_usb2: thermal-virtual-quiet-usb2 {
+		compatible = "thermal-virtual-sensor";
+		#thermal-sensor-cells = <0>;
+		thermal-zones-in = <&quiet_tz>, <&usb_pwr2_tz>;
+		aggregation = "weighted-sum";
+		coefficients = <900 100>;
+		offset-millicelsius = <(-1200)>;
+	};
+
+	skin_neutral_quiet: thermal-virtual-neutral-quiet {
+		compatible = "thermal-virtual-sensor";
+		#thermal-sensor-cells = <0>;
+		thermal-zones-in = <&neutral_tz>, <&quiet_tz>;
+		aggregation = "weighted-sum";
+		coefficients = <378 622>;
+		offset-millicelsius = <(-453)>;
+	};
+
+	virtual_skin: thermal-virtual-skin {
+		compatible = "thermal-virtual-sensor";
+		#thermal-sensor-cells = <0>;
+		thermal-zones-in = <&skin_gnss_disp_tz>, <&skin_usb2_quiet_tz>,
+				   <&skin_quiet_usb2_tz>, <&skin_neutral_quiet_tz>;
+		aggregation = "maximum";
+	};
+
+	virtual_skin_charge: thermal-virtual-skin-charge {
+		compatible = "thermal-virtual-sensor";
+		#thermal-sensor-cells = <0>;
+		thermal-zones-in = <&qi_tz>, <&quiet_tz>;
+		aggregation = "weighted-sum";
+		coefficients = <350 650>;
+		offset-millicelsius = <(-650)>;
+	};
+};
+
+&{/thermal-zones} {
+	skin_gnss_disp_tz: skin-gnss-disp {
+		polling-delay-passive = <0>;
+		polling-delay = <10000>;
+		thermal-sensors = <&skin_gnss_disp>;
+	};
+
+	skin_usb2_quiet_tz: skin-usb2-quiet {
+		polling-delay-passive = <0>;
+		polling-delay = <10000>;
+		thermal-sensors = <&skin_usb2_quiet>;
+	};
+
+	skin_quiet_usb2_tz: skin-quiet-usb2 {
+		polling-delay-passive = <0>;
+		polling-delay = <10000>;
+		thermal-sensors = <&skin_quiet_usb2>;
+	};
+
+	skin_neutral_quiet_tz: skin-neutral-quiet {
+		polling-delay-passive = <0>;
+		polling-delay = <10000>;
+		thermal-sensors = <&skin_neutral_quiet>;
+	};
+
+	virtual-skin {
+		polling-delay-passive = <0>;
+		polling-delay = <10000>;
+		thermal-sensors = <&virtual_skin>;
+	};
+
+	virtual-skin-charge {
+		polling-delay-passive = <0>;
+		polling-delay = <10000>;
+		thermal-sensors = <&virtual_skin_charge>;
+	};
+};

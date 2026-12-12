@@ -139,44 +139,43 @@
 };
 
 &{/thermal-zones} {
-	neutral-thermal {
+	neutral_tz: neutral-thermal {
 		polling-delay-passive = <0>;
 		polling-delay = <10000>;
 		thermal-sensors = <&neutral_ntc>;
 	};
 
-	qi-thermal {
+	qi_tz: qi-thermal {
 		polling-delay-passive = <0>;
 		polling-delay = <10000>;
 		thermal-sensors = <&qi_ntc>;
 	};
 
-	usb-pwr-thermal {
+	usb_pwr_tz: usb-pwr-thermal {
 		polling-delay-passive = <0>;
 		polling-delay = <10000>;
 		thermal-sensors = <&usb_pwr_ntc>;
 	};
 
-	usb-pwr2-thermal {
+	usb_pwr2_tz: usb-pwr2-thermal {
 		polling-delay-passive = <0>;
 		polling-delay = <10000>;
 		thermal-sensors = <&usb_pwr2_ntc>;
 	};
 
-	disp-thermal {
+	disp_tz: disp-thermal {
 		polling-delay-passive = <0>;
 		polling-delay = <10000>;
 		thermal-sensors = <&disp_ntc>;
 	};
 
-
-	gnss-tcxo-thermal {
+	gnss_tcxo_tz: gnss-tcxo-thermal {
 		polling-delay-passive = <0>;
 		polling-delay = <10000>;
 		thermal-sensors = <&gnss_tcxo_ntc>;
 	};
 
-	quiet-thermal {
+	quiet_tz: quiet-thermal {
 		polling-delay-passive = <5000>;
 		polling-delay = <5000>;
 		thermal-sensors = <&quiet_ntc>;

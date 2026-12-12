@@ -51,6 +51,9 @@ stdenv.mkDerivation {
     ${lib.concatMapStrings (m: ''
       install -Dm644 mod/${name m.dir}/${m.obj}.ko \
         $out/lib/modules/${kernel.modDirVersion}/updates/${m.obj}.ko
+      # nixpkgs' aggregateModules appends <module>.ko.cer of every module not in the kernel's
+      # modules.order to modules.cer; the kernel has no MODULE_SIG: an empty one.
+      : > $out/lib/modules/${kernel.modDirVersion}/updates/${m.obj}.ko.cer
     '') modules}
     runHook postInstall
   '';

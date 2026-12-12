@@ -15,4 +15,5 @@
       s5p-mfc-y += s5p_mfc.o s5p_mfc_intr.o s5p_mfc_dec.o s5p_mfc_enc.o s5p_mfc_ctrl.o s5p_mfc_pm.o
       s5p-mfc-y += s5p_mfc_opr.o s5p_mfc_opr_v5.o s5p_mfc_opr_v6.o s5p_mfc_cmd.o s5p_mfc_cmd_v5.o s5p_mfc_cmd_v6.o
     ''; }                                                            # 10-bit HEVC/VP9, START fix
+  { dir = "drivers/thermal"; obj = "thermal-virtual"; }        # skin estimate from NTC zones (new)
 ]
