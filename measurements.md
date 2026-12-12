@@ -143,3 +143,19 @@ keeps ordinary soft sleep after a successful native initialization.
 On boot the panel logged handover at 4.91 s and a single reset at 10.00 s.
 Repeating the levels sequence on generation 57 preserved the recovered
 appearance and the reset count remained one.
+
+On generation 58 the dark state recurred after the first-blank fix.
+At 120 Hz, Adaptive and DBV 1187, a full hardware reset across one
+Power cycle restored the appearance. The user confirmed that a subsequent
+ordinary soft sleep kept it correct. Both `modetest -M gs-decon -p`
+dumps matched byte for byte. So did XR24 scanout below the first 144
+rows of the app drawer (SHA-256
+`5e99a9818d201b236333d01fb9e00fab08419e148aa1154e5b02605fddd374e1`).
+KMS readback alone cannot confirm the physical color state. The first
+blank is insufficient to prevent all recurrences.
+
+For manual recovery while the shell is running, start with the screen
+awake and run `ssh root@cheetah.local bash -s < scripts/recover-panel`.
+Press Power to turn off the screen, wait for the confirmation, then
+press it again. The script restores the original soft sleep setting on
+exit, including a 30 second timeout. This can cause a brief flash.

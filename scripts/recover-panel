@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Run as root on the Pixel with the display awake. Use the actual Power key.
+set -euo pipefail
+param=/sys/module/panel_samsung_s6e3hc4/parameters/soft_sleep
+stats=/sys/bus/platform/devices/1c240000.display-controller/stats
+exec 9>/run/cheetah-panel-recovery.lock
+flock -n 9 || { echo "Another recovery is in progress" >&2; exit 1; }
+asleep() { grep -qx "panel_asleep $1" "$stats"; }
+asleep 0 || { echo "Wake the display first" >&2; exit 1; }
+saved=$(cat "$param")
+trap 'echo "$saved" >"$param"' EXIT
+trap 'exit 1' HUP INT TERM
+echo N >"$param"
+echo "Press Power once within 30 seconds to turn the screen off."
+for ((i=0;i<300;i++)); do
+    if asleep 1; then
+        echo "Panel is off. Press Power again to wake it."
+        exit 0
+    fi
+    sleep .1
+done
+echo "No screen blank detected" >&2
+exit 1
