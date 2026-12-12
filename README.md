@@ -46,6 +46,28 @@ The patterns are 16-bit sRGB PNGs. The three horizontal sections of
 `gradient.png` use 256, 1024 and 1440 different grey levels. Viewing software
 may reduce them to 8 bits.
 
+## Linux panel readback
+
+With the display awake, capture the suspected fault **before** cycling
+Power, resetting the display or changing the brightness. Repeat at the
+same refresh rate, brightness and HBM state after recovery.
+
+```sh
+ssh root@cheetah.local bash -s < scripts/panel-snapshot > "$dir/dark.txt"
+ssh root@cheetah.local bash -s < scripts/panel-snapshot > "$dir/recovered.txt"
+diff -u "$dir/dark.txt" "$dir/recovered.txt"
+```
+
+The script prints the DECON rate and backlight setting, then live
+`name command:offset bytes` fields in hex, in panel wire order.
+The files in `/sys/kernel/debug/1c2c0000.dsi.0/` require root. Use
+`panel_status` alone for standard DCS queries. `panel_vendor` temporarily
+opens Samsung level 2, selects known offsets with B0 and closes level 2
+under the panel lock. It does not program the sampled parameters.
+Each file is a separate transaction. The script checks the rate and
+backlight at both ends, but cannot rule out a change and return in between.
+An asleep panel refuses reads. There is no continuous sampling.
+
 ## Linux scanout test
 
 Build `scripts/kms-test.c` for the phone with libdrm headers. It uses direct

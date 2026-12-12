@@ -159,3 +159,25 @@ awake and run `ssh root@cheetah.local bash -s < scripts/recover-panel`.
 Press Power to turn off the screen, wait for the confirmation, then
 press it again. The script restores the original soft sleep setting on
 exit, including a 30 second timeout. This can cause a brief flash.
+
+## S6E3HC4 register snapshots
+
+Generation 61, kernel modules f39a44ecdf, 2026-12-12. The
+[panel snapshot](README.md#linux-panel-readback) reports seven DCS and
+twelve vendor entries. Three pre-reboot reads at fixed settings agreed.
+On the installed module, the following changes were reproducible.
+
+| Controlled change | Observed readback |
+| --- | --- |
+| DBV 1187 → 874 → 1187 at 60 Hz | 52 = 04a3 → 036a → 04a3, all other panel fields unchanged |
+| 60 → 120 Hz at DBV 1187 | B9 = 04 → 51, BD = 2181830303 → 2101830303 |
+| Two soft sleep cycles, back at 60 Hz | 0F = c0 → 80 → c0, all other fields unchanged |
+| Read while asleep | Both files returned EHOSTDOWN, panel_asleep stayed 1 |
+
+The rate command 60 read 00 in both modes. Use DECON and B9/BD when
+comparing refresh modes. The diagnostic byte 0F alone is unsuitable
+for classifying dark colors. IRC read 21, SP read 0909090a0a0a, VREG
+read 1717171717 and AMP read 70 with the screen on. These are digital
+register values. Voltage, luminance and the actual appearance of this
+sample were not measured. Capture a visually confirmed dark case and
+the recovered screen under matching conditions before inferring a cause.
