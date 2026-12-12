@@ -9,7 +9,7 @@ let
   keys = lib.splitString "\n" (lib.removeSuffix "\n" (builtins.readFile ../keys/authorized_keys));
 in
 {
-  imports = [ ./device.nix ./rootfs-image.nix ./boot-success.nix ./hardware.nix ./phosh.nix ./audio.nix ./sensors.nix ./browser.nix ];
+  imports = [ ./device.nix ./thermal.nix ./rootfs-image.nix ./boot-success.nix ./hardware.nix ./phosh.nix ./audio.nix ./sensors.nix ./browser.nix ];
 
   system.stateVersion = "26.05";
   nixpkgs.hostPlatform = "aarch64-linux";
@@ -25,10 +25,11 @@ in
   # adds loglevel= (boot.consoleLogLevel, 6 there) and lsm= (only landlock is built).
   boot.kernelParams = [ ];
   # Type-C/PD, the S2MPG12 PMIC (RTC), the AoC and audio are in the DTS now (f65243ea4d).
-  # Thermistor bring-up stages (overlays/, from kernel/thermal-artefacts): T1 gnss-pmic-test
-  # (pmic-2 on), T2a thermal-ntc-readonly-test, T2b thermal-ntc-test, T3 + thermal-skin-test.
-  # None until the T0 kernel has been booted.
-  cheetah.boot.dtbOverlays = [ "thermal-ntc-test" "thermal-virtual-skin" ];
+  # Thermal (overlays/): pmic-2 with the seven board NTCs and stock's 57/59 C protections
+  # (thermal-ntc-test), stock's skin estimate as virtual sensors (thermal-virtual-skin, needs
+  # the thermal-virtual module), and the skin policy on them (thermal-skin-policy; T3).
+  # Stages T1/T2a (gnss-pmic-test, thermal-ntc-readonly-test) passed 2026-12-12.
+  cheetah.boot.dtbOverlays = [ "thermal-ntc-test" "thermal-virtual-skin" "thermal-skin-policy" ];
   hardware.enableRedistributableFirmware = false;
   hardware.firmware = [ (pkgs.callPackage ../pkgs/firmware.nix { }) ];
   # The kernel has no FW_LOADER_COMPRESS: keep the files uncompressed.
