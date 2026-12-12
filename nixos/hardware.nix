@@ -70,6 +70,11 @@ in
     # Omamobile's MAX77759 bring-up list minus tcpci_maxim: the GPIO cell drives the external
     # VBUS boost and the input switch (host mode), not described yet.
     blacklist gpio_max77759
+    # Charge limit: hold at 80 %, charge again from 75 % (the system runs from the input
+    # meanwhile, direct charging pauses). Module parameters, not a udev rule: writes on the
+    # add uevent race the power supply registration. Change at runtime through
+    # /sys/class/power_supply/max77759-charger/charge_control_*_threshold (end 100: full).
+    options max77759_charger charge_start_threshold=75 charge_end_threshold=80
   '';
 
   services.udev.extraRules = ''
@@ -90,10 +95,6 @@ in
 
     # feedbackd drives the CS40L26 haptics (before 73-seat-late turns uaccess into an ACL).
     ACTION!="remove", SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT}=="1", SUBSYSTEMS=="input", ATTRS{name}=="cs40l26_vibra", TAG+="uaccess", ENV{FEEDBACKD_TYPE}="vibra"
-
-    # Charge limit: hold at 80 %, charge again from 75 % (max77759_charger; the system runs
-    # from the input meanwhile, direct charging pauses). Set end to 100 to charge fully.
-    ACTION=="add", SUBSYSTEM=="power_supply", KERNEL=="max77759-charger", ATTR{charge_control_start_threshold}="75", ATTR{charge_control_end_threshold}="80"
 
     # The phone's own Bluetooth and Wi-Fi addresses (the chips come up with placeholders).
     ACTION=="add", SUBSYSTEM=="bluetooth", KERNEL=="hci[0-9]*", DRIVERS=="hci_uart_bcm", TAG+="systemd", ENV{SYSTEMD_WANTS}+="cheetah-bt-addr@%k.service"
