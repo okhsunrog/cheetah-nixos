@@ -103,6 +103,11 @@ in
     # feedbackd drives the CS40L26 haptics (before 73-seat-late turns uaccess into an ACL).
     ACTION!="remove", SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT}=="1", SUBSYSTEMS=="input", ATTRS{name}=="cs40l26_vibra", TAG+="uaccess", ENV{FEEDBACKD_TYPE}="vibra"
 
+    # USB host (overlays/usb-host-internal): the port starts as a sink; become a host with
+    # `echo source > /sys/class/typec/port0/port_type` (tools/usb-host-session.sh, with a
+    # dead-man timer) until dual-role with Try.SNK is proven as the default.
+    ACTION=="add", SUBSYSTEM=="typec", KERNEL=="port0", ATTR{port_type}="sink"
+
     # The phone's own Bluetooth and Wi-Fi addresses (the chips come up with placeholders).
     ACTION=="add", SUBSYSTEM=="bluetooth", KERNEL=="hci[0-9]*", DRIVERS=="hci_uart_bcm", TAG+="systemd", ENV{SYSTEMD_WANTS}+="cheetah-bt-addr@%k.service"
     ACTION=="add", SUBSYSTEM=="net", DRIVERS=="brcmfmac", RUN+="${wlanMac} $name"
@@ -111,6 +116,8 @@ in
   # USB across unplugs: TCPM (tcpci_maxim) connects the MAX77759's USB2 data switch on every
   # attach; Omamobile's polling usb-rescue workaround is gone (it could race TCPM for 0x93).
   boot.kernelModules = [ "i2c-dev" ];
+  # POWER-Z KM003C: an early (71-) rule so uaccess gives the seat's user the device.
+  services.udev.packages = [ (pkgs.callPackage ../pkgs/km003c-udev { }) ];
 
   systemd.services."cheetah-bt-addr@" = {
     description = "Set the Bluetooth address of %i from the bootloader";

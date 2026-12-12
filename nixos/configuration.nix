@@ -29,7 +29,9 @@ in
   # (thermal-ntc-test), stock's skin estimate as virtual sensors (thermal-virtual-skin, needs
   # the thermal-virtual module), and the skin policy on them (thermal-skin-policy; T3).
   # Stages T1/T2a (gnss-pmic-test, thermal-ntc-readonly-test) passed 2026-12-12.
-  cheetah.boot.dtbOverlays = [ "thermal-ntc-test" "thermal-virtual-skin" "thermal-skin-policy" ];
+  # USB host, stage 2 (overlays/usb-host-internal, kernel branch usb-host): the charger's
+  # internal boost as VBUS, dual-role with Try.SNK; sink at boot (hardware.nix), host on demand.
+  cheetah.boot.dtbOverlays = [ "thermal-ntc-test" "thermal-virtual-skin" "thermal-skin-policy" "usb-host-internal" ];
   hardware.enableRedistributableFirmware = false;
   hardware.firmware = [ (pkgs.callPackage ../pkgs/firmware.nix { }) ];
   # The kernel has no FW_LOADER_COMPRESS: keep the files uncompressed.

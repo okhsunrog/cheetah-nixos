@@ -125,8 +125,8 @@
     "linux-cheetah-mods": {
       "flake": false,
       "locked": {
-        "lastModified": 1797095146,
-        "narHash": "sha256-ag4mCd/vACTGP0WBzxyUXXXLV95KE/2Y1YoBGtzy4gs=",
+        "lastModified": 1797108037,
+        "narHash": "sha256-rw54mrBuKndYKrvKgvzjVTVAjUTEhRCkokTql+tLXhc=",
         "path": "/home/okhsunrog/cheetah_dev/kernel/kmods-src",
         "type": "path"
       },
