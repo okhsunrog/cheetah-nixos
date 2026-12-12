@@ -84,6 +84,7 @@ in
 
   services.udev.extraRules = ''
     ACTION=="add", SUBSYSTEM=="backlight", KERNEL=="1c2c0000.dsi.0", RUN+="${pkgs.coreutils}/bin/chgrp video /sys%p/brightness", RUN+="${pkgs.coreutils}/bin/chmod g+w /sys%p/brightness"
+    ACTION=="add", SUBSYSTEM=="backlight", KERNEL=="1c2c0000.dsi.0", TEST=="sunlight_boost", RUN+="${pkgs.coreutils}/bin/chgrp video /sys%p/sunlight_boost", RUN+="${pkgs.coreutils}/bin/chmod g+w /sys%p/sunlight_boost"
     # Storage guard, continued after the initramfs: the main LUN's whole-disk node stays
     # inaccessible, and desktop tools (udisks, gvfs) never touch any UFS partition.
     SUBSYSTEM=="block", KERNEL=="sda", MODE="0000", ENV{UDISKS_IGNORE}="1"

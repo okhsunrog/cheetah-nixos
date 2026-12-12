@@ -6,6 +6,7 @@
       obj-m += gs-decon.o
       gs-decon-y := gs-decon-main.o gs-dqe.o
     ''; }
+  { dir = "drivers/gpu/drm/panel"; obj = "panel-samsung-s6e3hc4"; }
   # kernel738 (cheetah-7.3.8 at f65243ea4d) has tcpm/tcpci, the chargers and s5p-mfc fixes; ahead:
   { dir = "drivers/power/supply"; obj = "max77759_charger"; }  # no sleep with an input; charge limit
   { dir = "drivers/power/supply"; obj = "pca9468_charger"; }   # pauses on a charge hold
