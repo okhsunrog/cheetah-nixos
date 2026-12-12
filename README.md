@@ -2,7 +2,8 @@
 
 Host tools for the Pixel 7 Pro (GS201, SDC S6E3HC4). The reader understands
 the DQE part of Google's DisplayColor protobuf. Unknown fields are skipped.
-It does not print the serial, re-encode profiles or install anything.
+It leaves the original protobuf untouched and does not print the serial.
+The export command writes a device-specific SDR profile for the shell.
 
 ## Capture stock Android
 
@@ -59,6 +60,7 @@ returns control to the console on normal exit.
 ./kms-test ten      # dqe=3, also switch to XR30 and AR30
 ./kms-test visual   # dqe=3, four seconds per step
 ./kms-test sleep    # dqe=3, screen_off=2, disable CRTC and wake from AR30
+./kms-test cycles   # six CRTC disable and wake cycles with the same grey steps
 ```
 
 In portrait, look for red, green and blue from left to right and a smooth
@@ -77,3 +79,38 @@ shellcheck scripts/android-snapshot
 ```
 
 See [the Pixel measurements](measurements.md) for what has been verified.
+
+## Capture and verify the actual sRGB pipeline
+
+On rooted stock cheetah the CGC register dump can include stale SRAM.
+Build `scripts/android-cgc.c` for static Linux arm64, push it to
+`/data/local/tmp/cheetah-cgc` with adb, and give it execute permission.
+The helper checks the HWC process name and reads the two uncached CGC
+DMA buffers. Run the desired mode with a moving SDR stimulus, HDR absent
+and Night Light off. The included test activity in scripts/probe takes an
+integer extra named mode (0 default, 1 wide color, 2 HDR). Confirm the
+actual dataspace and stage status in the capture.
+
+```sh
+umask 077
+scripts/android-snapshot "$serial" "$dir/natural.snap"
+adb -s "$serial" exec-out su -c '/data/local/tmp/cheetah-cgc $(pidof android.hardware.composer.hwc3-service.pixel)' > "$dir/natural.banks"
+cargo run --locked -- match "$dir/natural.snap" "$dir/factory.pb" --banks "$dir/natural.banks"
+cargo run --locked -- export "$dir/natural.snap" "$dir/natural.banks" "$dir/natural.bin"
+```
+
+Repeat for Adaptive using separate filenames. Both banks must match.
+Keep the captures and exports private. On that same phone install just
+natural.bin and adaptive.bin under /var/lib/cheetah-color, root:video
+0640. The v1 layout is seven ASCII bytes GS201v1, a byte for degamma
+enabled, 65 shared input values (zero if bypassed), 65 RGB output values,
+4913 RGB CGC nodes in B-fast order and FNV-1a32 over all preceding bytes.
+Values are little-endian u16 with 4096 representing unity.
+
+`kms-test verify /var/lib/cheetah-color/natural.bin` reads the active DRM
+properties while the shell is running. Disable correction and Night Light.
+With the shell stopped, use `kms-test matrix` for the two matrix domains
+and axis order, `kms-test probe` for interpolation, and
+`kms-test levels /var/lib/cheetah-color/natural.bin` for grey steps over
+mode, depth and sleep transitions. Compare the panel externally. These
+tests temporarily replace the primary framebuffer.

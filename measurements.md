@@ -21,7 +21,7 @@ REGAMMA_TARGET_GREY_TRACKING at all 195 channel samples. This comparison
 used the private persist profile. Plane 0 and plane 2 EOTF, gamut and OETF
 were off in the SDR captures.
 
-CGC did **not** produce a reliable table. Twelve consecutive reads of the
+Reading CGC registers did **not** produce a reliable table. Twelve consecutive reads of the
 same scene yielded 12,970 out of 14,739 entries with only one distinct
 in-range value at each index. The remaining 1,769 positions disagreed
 even after rejecting the 0xdeadc0de pattern. No conclusion about a specific
@@ -70,7 +70,7 @@ The running NixOS generation 55 had a two-resource DT. A temporary
 out-of-tree build against its exact kernel development output supplied the
 two GS201 addresses for this board only. The in-tree driver requires the
 named DT resources for opt-in modes. The updated DTB was cross-compiled
-and validated locally. No boot image or NixOS generation was installed.
+and validated locally. That first test used temporary modules only.
 
 After parking the stock Linux driver, stage=0 dqe=1 read DATA_PATH_CON_0
 0xb1, GLOBAL_CON 0x133, DPP0 IO 0x80 and nine zero DQE control registers.
@@ -92,3 +92,54 @@ XR24 at 120 Hz. No late flips or timeouts were reported. The camera
 verifies gross channel and gradient behavior only. This does not establish
 color accuracy, the number of optically distinguishable levels or HDR
 support in the Linux compositor.
+
+## Android HWC buffers and Linux calibration
+
+The two uncached HWC DMA buffers contained identical 29,478-byte CGC
+tables in stable SDR scenes. The active Natural and Adaptive cubes were
+different from one another and from the raw P3 factory target. The Natural
+cube was unchanged at DBV 232 and 1586. Night Light at 2900, 3600 and
+4000 K and the wide-color stimulus changed the tables. In a separate HDR
+scene the reported target was 621.08 nits with SDR white at 464.86 nits,
+DBV 2963 and active plane EOTF, gamut and OETF. Only the two SDR profiles
+without Night Light were exported. Each export is private to this panel.
+
+On Linux, driving the gamma matrix with signed Q2.12 and the linear matrix
+with signed Q2.14 produced the expected channel changes, including
+R' = (R − G)/2 on grey. The CGC input index is 289R + 17G + B. A single
+bright (1,1,1) corner in the first cell gave about half intensity at
+(0.5,0.5,0.5) and a quarter at (0.25,0.5,0.75) relative to reference
+patches. This agrees with tetrahedral interpolation at the sampled points.
+The camera cannot characterize rounding errors.
+
+## Intermittent crushed shadows on S6E3HC4
+
+The 135×135 Floppa icon crop in the shell's XR24 framebuffer was identical
+before and after recovery, including its #235C72 background. The same
+defect persisted in direct KMS grey steps with the shell stopped, with and
+without calibration, at 60 and 120 Hz, on XR24 and XR30. A normal display
+sleep did not clear it. At DBV 1024, the same XR24 framebuffer at 120 Hz
+changed visibly after a panel reset during a CRTC disable/enable cycle.
+The Natural input, output and CGC blobs matched all 65, 65 and 4913
+nodes on readback. Both matrices were bypassed. The user confirmed the
+recovered appearance. The webcam records the change, not absolute color.
+
+To compare, run `kms-test levels /var/lib/cheetah-color/natural.bin`
+with the shell stopped. Record the panel externally and compare the
+calibrated XR24 steps immediately before and after the blank. For a
+forced reset, temporarily set the panel module's `soft_sleep` to N for
+the test and restore the original value afterwards. Keep brightness
+constant. With good colors, six ordinary wakes and six full resets,
+a NixOS reboot and a round trip through Android all preserved them.
+These trials identify a recovery path, not the register or event that
+originally put the panel in the dark state.
+
+Generation 56 installed the persistent DQE modules and shell. A manual
+sunlight boost request at maximum normal brightness returned to off
+within four seconds without renewal. The outdoor ALS trigger has not
+been verified in sunlight. Generation 57 adds kernel change e95841367c.
+It resets a panel inherited from the bootloader at the first blank and
+keeps ordinary soft sleep after a successful native initialization.
+On boot the panel logged handover at 4.91 s and a single reset at 10.00 s.
+Repeating the levels sequence on generation 57 preserved the recovered
+appearance and the reset count remained one.

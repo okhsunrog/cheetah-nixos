@@ -16,10 +16,21 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Cmd {
+    /// Export a stable sRGB HWC capture for this panel only.
+    Export {
+        snapshot: PathBuf,
+        banks: PathBuf,
+        output: PathBuf,
+    },
     /// Decode the factory or golden DisplayColor profile without printing serial numbers.
     Inspect { profile: PathBuf },
     /// Compare every active RGB LUT against both brightness modes.
-    Match { snapshot: PathBuf, profile: PathBuf },
+    Match {
+        snapshot: PathBuf,
+        profile: PathBuf,
+        #[arg(long)]
+        banks: Option<PathBuf>,
+    },
     /// Report per-channel register changes.
     Diff { before: PathBuf, after: PathBuf },
     /// Generate 1440x3120 16-bit RGB PNGs.
@@ -70,8 +81,36 @@ fn run() -> Result<()> {
                 report!("{row}");
             }
         }
-        Cmd::Match { snapshot, profile } => {
-            let s = read(&snapshot)?;
+        Cmd::Export {
+            snapshot,
+            banks,
+            output,
+        } => {
+            use std::os::unix::fs::OpenOptionsExt;
+            let data = export(&read(&snapshot)?, &fs::read(banks)?)?;
+            let mut file = fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .open(output)?;
+            file.write_all(&data)?;
+        }
+        Cmd::Match {
+            snapshot,
+            profile,
+            banks,
+        } => {
+            let mut s = read(&snapshot)?;
+            if let Some(path) = &banks {
+                let rgb = cube(&fs::read(path)?)?;
+                for (i, key) in ["Red", "Green", "Blue"].into_iter().enumerate() {
+                    s.blocks
+                        .get_mut("cgc")
+                        .unwrap()
+                        .values
+                        .insert(key.into(), rgb.iter().skip(i).step_by(3).copied().collect());
+                }
+            }
             let p = Profile::parse(&fs::read(profile)?)?;
             report!("{}", s.metadata);
             for (name, b) in &s.blocks {
@@ -86,7 +125,7 @@ fn run() -> Result<()> {
                 if !b.on {
                     continue;
                 }
-                if kind == "cgc" {
+                if kind == "cgc" && banks.is_none() {
                     report!(
                         "CGC readback is not atomic. Excluding 0xdeadc0de, other samples may be unstable."
                     );
@@ -125,4 +164,82 @@ fn run() -> Result<()> {
         Cmd::Patterns { directory } => patterns::write(&directory)?,
     }
     Ok(())
+}
+
+fn cube(bytes: &[u8]) -> Result<Vec<u32>> {
+    anyhow::ensure!(bytes.len() == 4913 * 3 * 2 * 2, "expected two RGB17 banks");
+    let (a, b) = bytes.split_at(bytes.len() / 2);
+    anyhow::ensure!(a == b, "HWC banks differ, recapture after a stable frame");
+    let data: Vec<_> = a
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|p| u16::from_le_bytes([p[0], p[1]]) as u32)
+        .collect();
+    anyhow::ensure!(
+        data.iter().all(|v| *v <= 4096) && data.starts_with(&[0; 3]) && data.ends_with(&[4096; 3]),
+        "invalid cube endpoints or samples"
+    );
+    Ok(data)
+}
+
+fn export(s: &Snapshot, bytes: &[u8]) -> Result<Vec<u8>> {
+    use anyhow::ensure;
+    let b = &s.blocks;
+    let natural = b["degamma"].on;
+    let intent = if natural {
+        "COLORIMETRIC (0)"
+    } else {
+        "ENHANCE (1)"
+    };
+    ensure!(
+        s.metadata
+            .contains(&format!("colorMode=SRGB (7) renderIntent={intent}"))
+            && s.metadata.contains("mIsHdrLayerPresent=false")
+            && s.metadata.contains("Night display:\n    Activated: false"),
+        "expected SDR sRGB with Night Light off"
+    );
+    ensure!(
+        b["regamma"].on
+            && b["cgc"].on
+            && !b["gamma_matrix"].on
+            && !b["linear_matrix"].on
+            && b["cgc_dither"].values["register"] == [0x45]
+            && b["disp_dither"].values["register"] == [0xa5],
+        "unexpected DQE stages"
+    );
+    let mut out = b"GS201v1".to_vec();
+    out.push(natural as u8);
+    let mut values = if natural {
+        b["degamma"].values["Shared"].clone()
+    } else {
+        vec![0; 65]
+    };
+    let rgb = &b["regamma"].values;
+    for ((r, g), b) in rgb["Red"].iter().zip(&rgb["Green"]).zip(&rgb["Blue"]) {
+        values.extend([*r, *g, *b]);
+    }
+    values.extend(cube(bytes)?);
+    for v in values {
+        ensure!(v <= 4096, "sample out of range");
+        out.extend((v as u16).to_le_bytes());
+    }
+    let checksum = out
+        .iter()
+        .fold(2166136261u32, |h, &v| (h ^ v as u32).wrapping_mul(16777619));
+    out.extend(checksum.to_le_bytes());
+    Ok(out)
+}
+
+#[test]
+fn validate_banks() {
+    let mut data = vec![0; 4913 * 6];
+    for c in data.as_chunks_mut::<6>().0.iter_mut().rev().take(1) {
+        c.copy_from_slice(&[0, 16, 0, 16, 0, 16]);
+    }
+    assert!(cube(&data).is_err());
+    data.extend_from_within(..);
+    assert_eq!(cube(&data).unwrap().len(), 4913 * 3);
+    data[8] = 1;
+    assert!(cube(&data).is_err());
 }
