@@ -24,6 +24,26 @@
         "type": "github"
       }
     },
+    "cheetah-shell": {
+      "inputs": {
+        "nixpkgs": "nixpkgs",
+        "slint": "slint",
+        "vulkan-renderer": "vulkan-renderer"
+      },
+      "locked": {
+        "lastModified": 1797034989,
+        "narHash": "sha256-XTrXIYxnnzqNA4s7RmH7JYWT839AR4DvxQuvdV38YB4=",
+        "ref": "refs/heads/main",
+        "rev": "c53cca41614e8bee171be1bf934cf38f11acd6d3",
+        "revCount": 24,
+        "type": "git",
+        "url": "file:///home/okhsunrog/cheetah_dev/cheetah-shell"
+      },
+      "original": {
+        "type": "git",
+        "url": "file:///home/okhsunrog/cheetah_dev/cheetah-shell"
+      }
+    },
     "crane": {
       "locked": {
         "lastModified": 1792350552,
@@ -134,6 +154,22 @@
     },
     "nixpkgs": {
       "locked": {
+        "lastModified": 1796428794,
+        "narHash": "sha256-hLGyOSJM63PoS8AAH2VhRAqvgvwFh3QwqonruZzjiPg=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "fa2679db0cb0aa07508e4e79edfcc24cb81ce964",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_2": {
+      "locked": {
         "lastModified": 1796087880,
         "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
         "owner": "NixOS",
@@ -183,11 +219,12 @@
     },
     "root": {
       "inputs": {
+        "cheetah-shell": "cheetah-shell",
         "floppa-vpn": "floppa-vpn",
         "linux-cheetah-738": "linux-cheetah-738",
         "linux-cheetah-mods": "linux-cheetah-mods",
         "linux-omamobile": "linux-omamobile",
-        "nixpkgs": "nixpkgs",
+        "nixpkgs": "nixpkgs_2",
         "omamobile": "omamobile",
         "pocketboot": "pocketboot"
       }
@@ -210,6 +247,23 @@
       "original": {
         "owner": "oxalica",
         "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
+    "slint": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797019231,
+        "narHash": "sha256-dH06enpAE6mVj6fIhOraoTGDxTlIUbZh/IyxKXgtbzc=",
+        "owner": "slint-ui",
+        "repo": "slint",
+        "rev": "493992dee393306d114c80d6ee4d17c9108b9957",
+        "type": "github"
+      },
+      "original": {
+        "owner": "slint-ui",
+        "ref": "master",
+        "repo": "slint",
         "type": "github"
       }
     },
@@ -247,6 +301,23 @@
       "original": {
         "owner": "numtide",
         "repo": "treefmt-nix",
+        "type": "github"
+      }
+    },
+    "vulkan-renderer": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1792644813,
+        "narHash": "sha256-dOStXQAcsX/Q9BLZs1yxkuYluV3CP60z78fyPQX82Ks=",
+        "owner": "123llyrr",
+        "repo": "smithay-renderer-vulkan",
+        "rev": "23d16928c0c5b80724c97717eb8d6a070c98ea4f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "123llyrr",
+        "repo": "smithay-renderer-vulkan",
+        "rev": "23d16928c0c5b80724c97717eb8d6a070c98ea4f",
         "type": "github"
       }
     }

@@ -29,6 +29,7 @@
       url = "git+file:///home/okhsunrog/code/rust/pocketboot";
       flake = false;
     };
+    cheetah-shell.url = "git+file:///home/okhsunrog/cheetah_dev/cheetah-shell";
     # The owner's VPN client (CLI service + Tauri GUI); its packages are built with our pkgs.
     floppa-vpn = {
       url = "git+file:///home/okhsunrog/code/floppa-vpn";
@@ -36,7 +37,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, omamobile, linux-omamobile, linux-cheetah-738, linux-cheetah-mods, floppa-vpn, pocketboot }:
+  outputs = { self, nixpkgs, omamobile, linux-omamobile, linux-cheetah-738, linux-cheetah-mods, floppa-vpn, pocketboot, cheetah-shell }:
     let
       build = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${build};
@@ -94,7 +95,13 @@
           inherit kernel omamobile floppa-vpn;
           extraKernelModules = nixpkgs.lib.optional (import ./kmods/list.nix != [ ]) kernelModules738;
         };
-        modules = [ ./nixos/configuration.nix floppa-vpn.nixosModules.default ./nixos/floppa.nix ];
+        modules = [
+          ./nixos/configuration.nix
+          floppa-vpn.nixosModules.default
+          ./nixos/floppa.nix
+          cheetah-shell.nixosModules.default
+          { services.cheetah-shell = { enable = true; user = "okhsunrog"; }; }
+        ];
       };
       # Default: the 7.3.8 rebase (booted 2026-12-09); rc6 kept as cheetah-rc6.
       nixosSystem = mkSystem kernel738;
