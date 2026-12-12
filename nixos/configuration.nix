@@ -30,7 +30,7 @@ in
   # the thermal-virtual module), and the skin policy on them (thermal-skin-policy; T3).
   # Stages T1/T2a (gnss-pmic-test, thermal-ntc-readonly-test) passed 2026-12-12.
   # USB host, stage 2 (overlays/usb-host-internal, kernel branch usb-host): the charger's
-  # internal boost as VBUS, dual-role with Try.SNK; sink at boot (hardware.nix), host on demand.
+  # internal boost as VBUS, dual-role with Try.SNK (tested 2026-12-13 with a KM003C and the laptop).
   cheetah.boot.dtbOverlays = [ "thermal-ntc-test" "thermal-virtual-skin" "thermal-skin-policy" "usb-host-internal" ];
   hardware.enableRedistributableFirmware = false;
   hardware.firmware = [ (pkgs.callPackage ../pkgs/firmware.nix { }) ];

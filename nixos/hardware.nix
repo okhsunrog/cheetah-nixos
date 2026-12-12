@@ -103,10 +103,9 @@ in
     # feedbackd drives the CS40L26 haptics (before 73-seat-late turns uaccess into an ACL).
     ACTION!="remove", SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT}=="1", SUBSYSTEMS=="input", ATTRS{name}=="cs40l26_vibra", TAG+="uaccess", ENV{FEEDBACKD_TYPE}="vibra"
 
-    # USB host (overlays/usb-host-internal): the port starts as a sink; become a host with
-    # `echo source > /sys/class/typec/port0/port_type` (tools/usb-host-session.sh, with a
-    # dead-man timer) until dual-role with Try.SNK is proven as the default.
-    ACTION=="add", SUBSYSTEM=="typec", KERNEL=="port0", ATTR{port_type}="sink"
+    # USB host (overlays/usb-host-internal): the port is dual-role with Try.SNK, as on
+    # Android: a device (Rd) makes the phone a source and host, a charger or a laptop makes it
+    # a sink and device. Force one with /sys/class/typec/port0/port_type (sink|source).
 
     # The phone's own Bluetooth and Wi-Fi addresses (the chips come up with placeholders).
     ACTION=="add", SUBSYSTEM=="bluetooth", KERNEL=="hci[0-9]*", DRIVERS=="hci_uart_bcm", TAG+="systemd", ENV{SYSTEMD_WANTS}+="cheetah-bt-addr@%k.service"
