@@ -84,6 +84,33 @@ A dash indicates missing or reversed endpoints. Keep the original file
 to examine the full sequence. Use an optical observation to classify
 the appearance of the screen.
 
+### Separating the two sleep changes
+
+The diagnostic GS201 build exposes two independent, root-controlled
+switches. Both start disabled on each boot. Change them while the display
+is awake, before testing the first Power cycle. Save the original values
+if the session will continue after the test.
+
+| Setting in sysfs | Effect when enabled |
+| --- | --- |
+| `/sys/module/panel_samsung_s6e3hc4/parameters/single_off` | Skip the panel driver's second Display Off when backlight blanking already succeeded. An unsuccessful first attempt still allows a retry. |
+| `/sys/module/gs_decon/parameters/sleep_te` | After Display Off, wait for the next hardware TE edge with the trigger masked, then allow 8.82 ms before Sleep In. |
+
+The host command `cargo run --locked -- wake wake.txt` reports the
+observed count of successful Display Off commands and the time from the
+last AMP write to Sleep In. With the wait selected, `te_wait` measures
+the counter wait and `edge_to_10` measures the time from edge detection
+to issuing Sleep In. A negative `sleep_te_edge` result is a failed wait.
+The driver continues shutdown on timeout. Such a sample does not establish
+a synchronized transition. A dash in both timing columns is normal with
+older kernels and when the wait is disabled.
+
+Verify the waveform on the **first soft wake** after each fresh boot.
+The earlier reset of the inherited bootloader state is a separate cycle.
+Report both counts, keep the same input pixels, backlight, refresh history
+and camera setup, and separate a new transition into dark shadows from
+persistence of an already dark state.
+
 ## Linux panel readback
 
 With the display awake, capture the suspected fault **before** cycling

@@ -61,6 +61,9 @@ fn summary(header: &str, events: &[Event], out: &mut impl Write) -> Result<()> {
         .iter()
         .filter(|e| e.tx == Some("28") && e.value > 0)
         .count();
+    let te_wait = marker("sleep_te_wait");
+    let te_result = marker("sleep_te_edge");
+    let te_edge = te_result.filter(|e| e.value == 0);
     let on = command("29");
     let sleep_in = command("10");
     let last_off = events
@@ -89,6 +92,9 @@ fn summary(header: &str, events: &[Event], out: &mut impl Write) -> Result<()> {
     let mut issues = Vec::new();
     if dropped > 0 {
         issues.push("truncated".into());
+    }
+    if te_wait.is_some() && te_result.is_none() {
+        issues.push("missing=sleep_te_edge".into());
     }
     if off != 1 {
         issues.push(format!("display_off_count={off}"));
@@ -145,9 +151,15 @@ fn summary(header: &str, events: &[Event], out: &mut impl Write) -> Result<()> {
     )?;
     writeln!(
         out,
-        "  ms: last_28_to_10={} amp_off_to_10={} sleep={} prepare_to_11={} 11_to_black={} black_to_start={} black_to_done={} done_to_29={} 29_to_51={} 51_to_plane_done={}",
+        "  off_count={off} ms: last_28_to_10={} amp_off_to_10={} te_wait={} edge_to_10={}",
         delta(last_off, sleep_in),
         delta(last_amp, sleep_in),
+        delta(te_wait, te_result),
+        delta(te_edge, sleep_in),
+    )?;
+    writeln!(
+        out,
+        "  ms: sleep={} prepare_to_11={} 11_to_black={} black_to_start={} black_to_done={} done_to_29={} 29_to_51={} 51_to_plane_done={}",
         delta(marker("sleep_end"), marker("prepare_begin")),
         delta(marker("prepare_begin"), command("11")),
         delta(command("11"), marker("black_request")),
@@ -267,6 +279,31 @@ cycle 9 dropped 0
         assert!(out.contains("missing=black_done"));
         assert!(out.contains("cycle 9 dbv=874"));
         assert!(out.contains("missing=plane_done"));
+    }
+
+    #[test]
+    fn te_wait_distinguishes_edge_timeout_and_legacy_cycles() {
+        let out = render(
+            "cycle 1 dropped 0
+10 tx 4 2 28
+20000000 sleep_te_wait 0
+23000000 sleep_te_edge 0
+31820000 tx 4 2 10
+cycle 2 dropped 0
+40000000 sleep_te_wait 0
+60000000 sleep_te_edge -110
+60001000 tx 4 2 10
+cycle 3 dropped 0
+70000000 tx 4 2 10
+cycle 4 dropped 0
+80000000 sleep_te_wait 0",
+        );
+        assert!(out.contains("off_count=1 ms:"));
+        assert!(out.contains("te_wait=3.000 edge_to_10=8.820"));
+        assert!(out.contains("te_wait=20.000 edge_to_10=-"));
+        assert!(out.contains("sleep_te_edge=-110"));
+        assert!(out.contains("te_wait=- edge_to_10=-"));
+        assert!(out.contains("missing=sleep_te_edge"));
     }
 
     #[test]
