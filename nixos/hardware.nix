@@ -75,6 +75,8 @@ in
     # Omamobile's MAX77759 bring-up list minus tcpci_maxim: the GPIO cell drives the external
     # VBUS boost and the input switch (host mode), not described yet.
     blacklist gpio_max77759
+    # MIF DVFS waits for the display's floor, so it can't drop under the boot splash.
+    softdep gs201_mif_devfreq pre: gs_decon
     # Charge limit: hold at 80 %, charge again from 75 % (the system runs from the input
     # meanwhile, direct charging pauses). Module parameters, not a udev rule: writes on the
     # add uevent race the power supply registration. Change at runtime through
