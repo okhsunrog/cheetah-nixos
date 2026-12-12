@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: MIT
+/*
+ * USB 3 (SuperSpeed and SuperSpeed Plus) on the USB-C port: dwc3 gets the
+ * USB 3 half of the USBDRD PHY (phy@11200000 index 1, the USBDP combo PHY's
+ * PIPE3 side) and loses the high-speed cap. Stock runs this controller at
+ * super-speed-plus with both PHYs and with U1/U2 entry disabled in device
+ * mode (live.dtb: usbdrd_dwc3), as here.
+ *
+ * Needs the kernel branch usb3 (phy-exynos5-usbdrd, built in): its gs201 PHY
+ * data has the 19.2 MHz PLL/CDR settings, re-programs the SS lanes when
+ * Type-C reports the orientation, and keeps USB 2 working when PIPE3 init
+ * fails. With an older kernel the PHY uses gs101's 26 MHz tables, PIPE3
+ * init fails and so does dwc3, USB 2 included: do not apply it there.
+ *
+ * Independent of usb-host-internal. Applied to gs201-cheetah.dtb with
+ * fdtoverlay, after thermal-ntc-test, thermal-virtual-skin and
+ * thermal-skin-policy. Targets are paths; the PHY phandle comes from the
+ * base DTB's __symbols__. Plain dtc, no cpp.
+ */
+/dts-v1/;
+/plugin/;
+
+&{/soc@0/usb@11210000} {
+	phys = <&usbdrd31_phy 0>, <&usbdrd31_phy 1>;
+	phy-names = "usb2-phy", "usb3-phy";
+	maximum-speed = "super-speed-plus";
+	snps,dis-u1-entry-quirk;
+	snps,dis-u2-entry-quirk;
+};
