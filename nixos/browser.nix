@@ -10,7 +10,38 @@
 
 let
   ffmpeg-v4l2 = pkgs.callPackage ../pkgs/ffmpeg-v4l2.nix { };
-  firefox = (pkgs.wrapFirefox.override { ffmpeg_9 = ffmpeg-v4l2; }) pkgs.firefox-unwrapped { };
+  # Desktop Firefox reserves a 500 CSS px window even when its controls fit
+  # on the 411 dp panel. Set the two chrome width tokens in the phone build.
+  # Keep ordinary Firefox profiles, policies, extensions and Gecko binaries.
+  phoneBrowserChrome = pkgs.runCommand "firefox-phone-browser-omni.ja" {
+    nativeBuildInputs = [ pkgs.zip pkgs.unzip ];
+  } ''
+    # Mozilla puts its ZIP directory first. Normalize the index before
+    # replacing one stylesheet; zip -FF copies the existing compressed data.
+    cp ${pkgs.firefox-unwrapped}/lib/firefox/browser/omni.ja original.zip
+    zip -FF original.zip --out browser.zip > /dev/null
+    css=chrome/browser/skin/classic/browser/browser-shared.css
+    mkdir -p "$(dirname "$css")"
+    unzip -p browser.zip "$css" > "$css"
+    grep -q -- '--window-min-width:' "$css"
+    cat >> "$css" <<'CSS'
+    @media (max-width: 720px) {
+      :root {
+        --window-min-width: 320px !important;
+        --urlbar-container-min-width: 140px !important;
+      }
+    }
+CSS
+    zip -q -X browser.zip "$css"
+    unzip -tq browser.zip
+    mv browser.zip "$out"
+  '';
+  firefox = ((pkgs.wrapFirefox.override { ffmpeg_9 = ffmpeg-v4l2; }) pkgs.firefox-unwrapped { }).overrideAttrs (old: {
+    buildCommand = old.buildCommand + ''
+      rm "$out/lib/firefox/browser/omni.ja"
+      cp ${phoneBrowserChrome} "$out/lib/firefox/browser/omni.ja"
+    '';
+  });
   mpv = pkgs.mpv.override {
     extraMakeWrapperArgs = [ "--prefix" "LD_LIBRARY_PATH" ":" "${ffmpeg-v4l2.lib}/lib" ];
   };
