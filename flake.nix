@@ -8,11 +8,6 @@
       url = "github:derekross/omamobile/e30fb65eeb5e807c1b8040c3f3f63adc77339f75";
       flake = false;
     };
-    # Omamobile's kernel: mainline v7.3-rc6 + gs201/cheetah drivers.
-    linux-omamobile = {
-      url = "github:derekross/linux-omamobile/kernel-2026.11.24";
-      flake = false;
-    };
     # The same 905 commits (+ our AoC fix) rebased onto stable v7.3.8 (NOTES 2026-12-09).
     linux-cheetah-738 = {
       url = "git+file:///home/okhsunrog/cheetah_dev/upstream/linux-omamobile?ref=cheetah-7.3.8&shallow=1";
@@ -37,16 +32,15 @@
     };
   };
 
-  outputs = { self, nixpkgs, omamobile, linux-omamobile, linux-cheetah-738, linux-cheetah-mods, floppa-vpn, pocketboot, cheetah-shell }:
+  outputs = { self, nixpkgs, omamobile, linux-cheetah-738, linux-cheetah-mods, floppa-vpn, pocketboot, cheetah-shell }:
     let
       build = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${build};
       cross = pkgs.pkgsCross.aarch64-multiplatform;
       crossMusl = pkgs.pkgsCross.aarch64-multiplatform-musl;
 
-      kernel = cross.callPackage ./pkgs/kernel.nix { src = linux-omamobile; inherit omamobile; };
       kernel738 = cross.callPackage ./pkgs/kernel.nix {
-        src = linux-cheetah-738; inherit omamobile; version = "7.3.8"; patchDir = null;
+        src = linux-cheetah-738; inherit omamobile; version = "7.3.8";
       };
       pocketbootPkg = crossMusl.pkgsStatic.callPackage ./pkgs/pocketboot.nix { src = pocketboot; };
 
@@ -94,9 +88,7 @@
           }
         ];
       };
-      # Default: the 7.3.8 rebase (booted 2026-12-09); rc6 kept as cheetah-rc6.
       nixosSystem = mkSystem kernel738;
-      nixosRc6 = mkSystem kernel;
       # Boot images are built from the system (nixos/device.nix, cheetah.boot.*): its kernel,
       # its boot.kernelParams, an initramfs that knows both.
       bootImages738 = nixosSystem.config.system.build.cheetahBootImages;
@@ -109,14 +101,11 @@
         bootImages = bootImages738;
         bootImages-dev = bootImagesDev;
         kernelModules = kernelModules738;
-        kernel-rc6 = kernel;
-        bootImages-rc6 = nixosRc6.config.system.build.cheetahBootImages;
-        kernelConfig = kernel.configfile;
+        kernelConfig = kernel738.configfile;
         rootfs = nixosSystem.config.system.build.cheetahRootfs;
         default = bootImages738;
       };
       nixosConfigurations.cheetah = nixosSystem;
-      nixosConfigurations.cheetah-rc6 = nixosRc6;
 
       # Incremental kernel work outside the sandbox: same cross toolchain and .config as the
       # Nix build. make ARCH=arm64 CROSS_COMPILE=$CROSS_COMPILE O=../out ...

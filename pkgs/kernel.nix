@@ -1,10 +1,9 @@
-# Omamobile's kernel (mainline v7.3-rc6 + gs201), cross-built for aarch64.
+# Our kernel: Omamobile's gs201 work rebased onto stable Linux with our commits (branch
+# cheetah-7.3.8 of ../upstream/linux-omamobile), cross-built for aarch64.
 # Config: arm64 defconfig + Omamobile's fragment + ours, as their bin/omamobile kernel does.
-{ lib, stdenv, buildPackages, linuxManualConfig, src, omamobile
-, version ? "7.3.0-rc6"
-  # Our commits on top of the source (kernel/src branch `cheetah`, git format-patch); none when
-  # the source branch already carries them (cheetah-7.3.8).
-, patchDir ? ../patches/kernel
+{ lib, stdenv, buildPackages, linuxManualConfig, src, omamobile, version
+  # Patches on top of the source, if a branch doesn't carry them (git format-patch files).
+, patchDir ? null
 , ... }:
 
 let

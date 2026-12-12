@@ -15,9 +15,10 @@ working Android on slot A. Built on the hardware work of [Omamobile](https://git
 
 | | |
 |---|---|
-| `pkgs/kernel.nix` | cross-built (GCC). Default: branch `cheetah-7.3.8` of `../upstream/linux-omamobile` (Omamobile's 905 commits rebased onto v7.3.8 + ours; after committing there, `nix flake update linux-cheetah-738`). `cheetah-rc6`: their tag `kernel-2026.11.24` + `patches/kernel/` |
+| `pkgs/kernel.nix` | cross-built (GCC). Branch `cheetah-7.3.8` of `../upstream/linux-omamobile` (Omamobile's 905 commits rebased onto v7.3.8 + ours; after committing there, `nix flake update linux-cheetah-738`). |
 | `initramfs/init`, `pkgs/initramfs.nix` | storage guard (only `*_b` and `linux` writable), USB NCM + ACM rescue, handover to NixOS |
 | `pkgs/boot-images.nix` | DTB per soc_id, empty dtbo, header v4 images, AVB footers |
+| `nixos/device.nix` | `cheetah.*` device facts and boot settings; builds the initramfs and boot images from the configuration (`system.build.cheetahBootImages`, flake `.#bootImages`) |
 | `pkgs/firmware.nix` | firmware from the owner's factory image (fixed-output, never in git) + Mali CSF |
 | `nixos/` | the system: hardware policy, boot-success, Phosh, rootfs image |
 

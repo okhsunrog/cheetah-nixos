@@ -135,23 +135,6 @@
         "type": "path"
       }
     },
-    "linux-omamobile": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1795539165,
-        "narHash": "sha256-ESlrG4dWawq2wQwALQuzJ4IF2kGzUU2NIS2M0MDmbDk=",
-        "owner": "derekross",
-        "repo": "linux-omamobile",
-        "rev": "00860bdedea46569f43602dd24fd1ca00ecb8e96",
-        "type": "github"
-      },
-      "original": {
-        "owner": "derekross",
-        "ref": "kernel-2026.11.24",
-        "repo": "linux-omamobile",
-        "type": "github"
-      }
-    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1796428794,
@@ -223,7 +206,6 @@
         "floppa-vpn": "floppa-vpn",
         "linux-cheetah-738": "linux-cheetah-738",
         "linux-cheetah-mods": "linux-cheetah-mods",
-        "linux-omamobile": "linux-omamobile",
         "nixpkgs": "nixpkgs_2",
         "omamobile": "omamobile",
         "pocketboot": "pocketboot"
