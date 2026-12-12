@@ -45,29 +45,10 @@
       crossMusl = pkgs.pkgsCross.aarch64-multiplatform-musl;
 
       kernel = cross.callPackage ./pkgs/kernel.nix { src = linux-omamobile; inherit omamobile; };
-      initramfs = pkgs.callPackage ./pkgs/initramfs.nix {
-        inherit omamobile crossMusl;
-        authorizedKeys = ./keys/authorized_keys;
-      };
-      bootImages = pkgs.callPackage ./pkgs/boot-images.nix { inherit kernel initramfs omamobile; };
-
       kernel738 = cross.callPackage ./pkgs/kernel.nix {
         src = linux-cheetah-738; inherit omamobile; version = "7.3.8"; patchDir = null;
       };
       pocketbootPkg = crossMusl.pkgsStatic.callPackage ./pkgs/pocketboot.nix { src = pocketboot; };
-      # The 7.3.8 initramfs runs pocketboot and knows which kernel its boot images carry.
-      initramfs738 = initramfs.override {
-        pocketboot = pocketbootPkg;
-        runningKernel = "${kernel738}/Image";
-      };
-      bootImages738 = pkgs.callPackage ./pkgs/boot-images.nix {
-        kernel = kernel738; initramfs = initramfs738; inherit omamobile;
-        # Type-C/PD, the S2MPG12 PMIC (RTC), the AoC and audio are in the DTS now (f65243ea4d).
-        # Thermistor bring-up stages (nix/overlays, from kernel/thermal-artefacts): T1
-        # gnss-pmic-test (pmic-2 on), T2a thermal-ntc-readonly-test, T2b thermal-ntc-test,
-        # T3 + thermal-skin-test. None until the T0 kernel has been booted.
-        dtbOverlays = [ ];
-      };
 
       # Driver fixes ahead of kernel738, installed under updates/ (pkgs/kernel-modules.nix).
       kernelModules738 = cross.callPackage ./pkgs/kernel-modules.nix {
@@ -87,12 +68,15 @@
           cp ${builtins.path { path = dir + "/gs201-cheetah.dtb"; name = "gs201-cheetah.dtb"; }} \
             $out/dtbs/exynos/google/gs201-cheetah.dtb
         '';
-      bootImagesDev = bootImages738.override { kernel = kernelDev; };
 
       mkSystem = kernel: nixpkgs.lib.nixosSystem {
         system = "aarch64-linux";
         specialArgs = {
-          inherit kernel omamobile floppa-vpn;
+          inherit kernel omamobile floppa-vpn crossMusl;
+          # Boot images and the initramfs are built with the build machine's tools
+          # (nixos/device.nix); pocketboot is static for the initramfs.
+          buildPkgs = pkgs;
+          pocketboot = pocketbootPkg;
           extraKernelModules = nixpkgs.lib.optional (import ./kmods/list.nix != [ ]) kernelModules738;
         };
         modules = [
@@ -112,23 +96,27 @@
       };
       # Default: the 7.3.8 rebase (booted 2026-12-09); rc6 kept as cheetah-rc6.
       nixosSystem = mkSystem kernel738;
+      nixosRc6 = mkSystem kernel;
+      # Boot images are built from the system (nixos/device.nix, cheetah.boot.*): its kernel,
+      # its boot.kernelParams, an initramfs that knows both.
+      bootImages738 = nixosSystem.config.system.build.cheetahBootImages;
+      bootImagesDev = bootImages738.override { kernel = kernelDev; };
     in {
       packages.${build} = {
-        initramfs = initramfs738;
-        initramfs-rc6 = initramfs;
+        initramfs = nixosSystem.config.system.build.cheetahInitramfs;
         pocketboot = pocketbootPkg;
         kernel = kernel738;
         bootImages = bootImages738;
         bootImages-dev = bootImagesDev;
         kernelModules = kernelModules738;
         kernel-rc6 = kernel;
-        bootImages-rc6 = bootImages;
+        bootImages-rc6 = nixosRc6.config.system.build.cheetahBootImages;
         kernelConfig = kernel.configfile;
         rootfs = nixosSystem.config.system.build.cheetahRootfs;
         default = bootImages738;
       };
       nixosConfigurations.cheetah = nixosSystem;
-      nixosConfigurations.cheetah-rc6 = mkSystem kernel;
+      nixosConfigurations.cheetah-rc6 = nixosRc6;
 
       # Incremental kernel work outside the sandbox: same cross toolchain and .config as the
       # Nix build. make ARCH=arm64 CROSS_COMPILE=$CROSS_COMPILE O=../out ...

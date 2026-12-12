@@ -1,16 +1,16 @@
 # The cheetah initramfs: our init (initramfs/init, based on Omamobile's first-light init:
 # storage guard, USB NCM + SSH rescue, handover to NixOS on the `linux` partition), with static
 # aarch64 busybox, dropbear and e2fsprogs from nixpkgs and Omamobile's small C helpers.
+# Called by nixos/device.nix with the cheetah.* settings (the options document them).
 { lib, runCommand, cpio, lz4, omamobile, crossMusl, authorizedKeys
-, usbProduct ? "Pixel 7 Pro (NixOS)"
-, rootMode ? "persistent-development"
-  # Crash (so ABL counts a failed boot) when no USB host configures the gadget within ~65 s.
-  # Useful only while the slot isn't marked successful; otherwise it can only panic-loop.
-, usbRecovery ? false
-  # Boot menu run before the handover (pkgs/pocketboot.nix), and the store path of the kernel
-  # the boot images carry (/etc/pocketboot/kernel: generations with it boot without kexec).
+, compatible, usbProduct, rootMode, usbRecovery, writablePartitions, simplefbTrigger
+  # Boot menu run before the handover (pkgs/pocketboot.nix); the kernel the boot images carry
+  # (/etc/pocketboot/kernel: generations with it boot without kexec) and the kernel parameters
+  # of the generation they were built from (/etc/pocketboot/kernel-params: a kexec swaps them
+  # for the chosen generation's).
 , pocketboot ? null
 , runningKernel ? null
+, kernelParams ? [ ]
 }:
 
 let
@@ -52,6 +52,7 @@ runCommand "cheetah-initramfs.cpio.lz4" { nativeBuildInputs = [ cpio lz4 ]; } ''
   ${lib.optionalString (runningKernel != null) ''
     mkdir -p $r/etc/pocketboot
     echo ${runningKernel} > $r/etc/pocketboot/kernel
+    printf '%s\n' ${lib.escapeShellArgs kernelParams} > $r/etc/pocketboot/kernel-params
   ''}
   install -m755 ${../initramfs/init} $r/init
   install -m644 ${../LICENSE.omamobile} $r/etc/cheetah/LICENSE.omamobile
@@ -67,12 +68,12 @@ runCommand "cheetah-initramfs.cpio.lz4" { nativeBuildInputs = [ cpio lz4 ]; } ''
 
   # The init's per-device settings (Omamobile's device/cheetah/device.conf values).
   e=$r/etc/cheetah
-  echo 'google,gs201-cheetah' > $e/compatible
-  echo '0x1c240030 0x3061' > $e/simplefb-trig          # DECON0 TRIG_CON: unmask the hw trigger
+  echo ${lib.escapeShellArg compatible} > $e/compatible
+  printf '%s\n' ${lib.escapeShellArgs (map (lib.concatStringsSep " ") simplefbTrigger)} > $e/simplefb-trig
   : > $e/bringup-probe
   # Writable on the UFS: the running slot's boot images (X_b = X of the running slot) and our
   # root. Android's userdata and everything else stay read-only.
-  echo 'boot_b init_boot_b vendor_boot_b vendor_kernel_boot_b dtbo_b linux' > $e/ufs-rw
+  echo ${lib.escapeShellArg (lib.concatStringsSep " " writablePartitions)} > $e/ufs-rw
   echo running > $e/ufs-rw-slot
   echo ${lib.escapeShellArg usbProduct} > $e/usb-product
   echo nixos > $e/root-label

@@ -1,13 +1,15 @@
 # NixOS on cheetah, booted by our initramfs (pkgs/initramfs.nix): it mounts the ext4 labelled
-# nixos on the `linux` partition and execs /nix/var/nix/profiles/system/init.
-# So NixOS builds no initrd and installs no boot loader; boot images come from the flake.
+# nixos on the `linux` partition and execs the chosen generation's init (pocketboot).
+# So NixOS builds no initrd and installs no boot loader; the boot images are built from this
+# configuration (nixos/device.nix: system.build.cheetahBootImages) and written by
+# tools/push-boot.sh.
 { config, lib, pkgs, modulesPath, kernel, extraKernelModules ? [ ], ... }:
 
 let
   keys = lib.splitString "\n" (lib.removeSuffix "\n" (builtins.readFile ../keys/authorized_keys));
 in
 {
-  imports = [ ./rootfs-image.nix ./boot-success.nix ./hardware.nix ./phosh.nix ./audio.nix ./sensors.nix ./browser.nix ];
+  imports = [ ./device.nix ./rootfs-image.nix ./boot-success.nix ./hardware.nix ./phosh.nix ./audio.nix ./sensors.nix ./browser.nix ];
 
   system.stateVersion = "26.05";
   nixpkgs.hostPlatform = "aarch64-linux";
@@ -19,8 +21,14 @@ in
   boot.initrd.enable = false;
   boot.loader.grub.enable = false;
   boot.loader.initScript.enable = false;
-  # bootargs live in the DTB (pkgs/boot-images.nix); this only documents what stage 2 sees.
+  # The DTB's bootargs are cheetah.boot.bootargs ++ boot.kernelParams (nixos/device.nix); NixOS
+  # adds loglevel= (boot.consoleLogLevel, 6 there) and lsm= (only landlock is built).
   boot.kernelParams = [ ];
+  # Type-C/PD, the S2MPG12 PMIC (RTC), the AoC and audio are in the DTS now (f65243ea4d).
+  # Thermistor bring-up stages (overlays/, from kernel/thermal-artefacts): T1 gnss-pmic-test
+  # (pmic-2 on), T2a thermal-ntc-readonly-test, T2b thermal-ntc-test, T3 + thermal-skin-test.
+  # None until the T0 kernel has been booted.
+  cheetah.boot.dtbOverlays = [ ];
   hardware.enableRedistributableFirmware = false;
   hardware.firmware = [ (pkgs.callPackage ../pkgs/firmware.nix { }) ];
   # The kernel has no FW_LOADER_COMPRESS: keep the files uncompressed.

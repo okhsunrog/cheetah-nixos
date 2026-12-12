@@ -6,23 +6,11 @@
 #   dtbo               an empty board overlay matching board_id/board_rev
 # boot and init_boot get AVB hash footers (AOSP test key): stock vbmeta_b chains them, and an
 # unlocked ABL refuses a chained partition with no footer at all.
+# Called by nixos/device.nix with the cheetah.boot.* settings (the options document them).
 { lib, runCommand, fetchurl, dtc, lz4, cpio, android-tools, python3, openssl
 , kernel, initramfs, omamobile
-, dtbEdits ? [ ]          # extra commands on work/base.dtb after the overlays (overlays can't delete)
-, dtbOverlays ? [ ]       # bring-up overlays: ours (nix/overlays/<name>.dtso) first, else Omamobile's
-                          # (device/cheetah/overlays/<name>.dtso)
-, bootargs ? "console=tty0 fbcon=font:TER16x32 panic=10 clk_ignore_unused pd_ignore_unused rdinit=/init mem_sleep_default=s2idle loglevel=6 systemd.gpt_auto=0"
-, socIds ? [ "b0:0x9855001" "a0:0x9855000" ]
-, dtboBoardId ? "0x30306"
-, dtboBoardRev ? "0x10000"
-, vendorCmdline ? "console=tty0 earlycon=exynos4210,0x10A00000 clk_ignore_unused pd_ignore_unused printk.devkmsg=on bootconfig"
-, vendorPagesize ? "0x800"
-  # Footer and header values of the stock build on slot A (CP4A.261205.008.B2): equal to the
-  # rollback index ABL stores, so nothing is raised and nothing reads as a rollback.
-, osVersion ? "17.0.0"
-, osPatchLevel ? "2026-12"
-, avbRollbackIndex ? "1796428800"
-, avbSecurityPatch ? "2026-12-05"
+, dtbEdits, dtbOverlays, bootargs, socIds, dtboBoardId, dtboBoardRev, vendorCmdline
+, vendorPagesize, osVersion, osPatchLevel, avbRollbackIndex, avbSecurityPatch
 }:
 
 let
