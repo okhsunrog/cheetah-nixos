@@ -9,7 +9,7 @@ let
   keys = lib.splitString "\n" (lib.removeSuffix "\n" (builtins.readFile ../keys/authorized_keys));
 in
 {
-  imports = [ ./device.nix ./thermal.nix ./rootfs-image.nix ./boot-success.nix ./hardware.nix ./phosh.nix ./audio.nix ./sensors.nix ./browser.nix ];
+  imports = [ ./sleep.nix ./device.nix ./thermal.nix ./rootfs-image.nix ./boot-success.nix ./hardware.nix ./phosh.nix ./audio.nix ./sensors.nix ./browser.nix ];
 
   system.stateVersion = "26.05";
   nixpkgs.hostPlatform = "aarch64-linux";
@@ -19,6 +19,8 @@ in
   # Out-of-tree rebuilds of in-tree drivers being worked on (pkgs/kernel-modules.nix), cross-built.
   boot.extraModulePackages = extraKernelModules;
   boot.initrd.enable = false;
+  # Cheetah owns blanking. The sleep service follows completed panel transitions.
+  cheetah.sleep.automatic = true;
   boot.loader.grub.enable = false;
   boot.loader.initScript.enable = false;
   # The DTB's bootargs are cheetah.boot.bootargs ++ boot.kernelParams (nixos/device.nix); NixOS
@@ -118,11 +120,6 @@ in
   nix.settings.trusted-users = [ "root" "@wheel" ];
   documentation.enable = false;
   services.logrotate.enable = false;
-  # The hardware watchdog and suspend are Omamobile's later work; keep them out of the first boots.
-  systemd.sleep.settings.Sleep = {
-    AllowSuspend = "no";
-    AllowHibernation = "no";
-  };
   environment.systemPackages = with pkgs; [
     vim htop usbutils pciutils i2c-tools evtest dtc e2fsprogs file lsof strace tmux git
     zellij rio.terminfo
