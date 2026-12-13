@@ -123,10 +123,10 @@
     "linux-cheetah-738": {
       "flake": false,
       "locked": {
-        "lastModified": 1797177219,
-        "narHash": "sha256-rTdJp8TlPdxPWOkJ2P0Vj5IQ6yfgQt9fIoCrvG1pG+4=",
+        "lastModified": 1797192219,
+        "narHash": "sha256-FodJvnzpJoiUnzZ0ZhCZkrQZ+JGob/Lfy3odyxiwieQ=",
         "ref": "cheetah-7.3.8",
-        "rev": "e48b81af79b1900adabec4017d1c8bda1a6065d0",
+        "rev": "30e32d1317164bcb71bda38790cfa2ed08324864",
         "shallow": true,
         "type": "git",
         "url": "file:///home/okhsunrog/cheetah_dev/upstream/linux-omamobile"
