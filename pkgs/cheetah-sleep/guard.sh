@@ -1,6 +1,7 @@
 # Sourced by the Nix wrapper. Only an explicit "request" can suspend.
 set -euo pipefail
 shopt -s nullglob
+sleep_mode=${sleep_mode:-s2idle}
 deny() {
     echo "Keeping awake: $*"
     exit 1
@@ -24,7 +25,20 @@ hardware_ready() {
         read -r role <"$port" || deny "cannot read USB role"
         [[ "$role" == none || "$role" == device ]] || deny "USB host"
     done
-    grep -Fq '[s2idle]' "$sys/power/mem_sleep" || deny "s2idle unavailable"
+    case "$sleep_mode" in
+        s2idle) grep -Fq '[s2idle]' "$sys/power/mem_sleep" || deny "s2idle unavailable" ;;
+        deep)
+            [[ -d "$sys/devices/gs201-sleep" ]] || deny "missing GS201 sleep driver"
+            grep -Eq '(^|[[:space:]])(deep|\[deep\])($|[[:space:]])' "$sys/power/mem_sleep" ||
+                deny "deep unavailable"
+            local radio=$sys/bus/pci/devices/0000:01:00.0
+            if [[ -d "$radio" ]]; then
+                require_value "$radio/vendor" 0x14e4
+                require_value "$radio/device" 0x4441
+                require_value "$radio/power/wakeup" disabled
+            fi ;;
+        *) deny "unrecognized sleep mode" ;;
+    esac
     grep -Fq '[none]' "$sys/power/pm_test" || deny "PM debug test active"
 }
 
@@ -77,7 +91,7 @@ fi
 # Recheck the panel and power inputs after the potentially slow IPC.
 hardware_ready
 if [[ "${1:-check}" == check ]]; then
-    echo "Ready for s2idle"
+    echo "Ready for $sleep_mode"
     exit 0
 fi
 # The watcher runs as root, outside the local session. systemctl's client

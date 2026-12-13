@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export panel=$work/asleep sys=$work/sys proc=$work/proc devices=$work/dev seat_user=test
+export sleep_mode=s2idle
 bin=$work/bin
 mkdir -p "$sys"/{power,class/power_supply/{max77759-charger,pca9468-charger},class/typec,class/udc/ctrl,class/usb_role/port} "$proc" "$devices" "$bin"
 export PATH="$bin:$PATH" record=$work/requests
@@ -89,6 +90,26 @@ refuse gadget 'is configured'
 echo 'not attached' >"$sys/class/udc/ctrl/state"
 echo 's2idle [deep]' >"$sys/power/mem_sleep"
 refuse deep 's2idle unavailable'
+sleep_mode=unknown refuse badmode 'unrecognized sleep mode'
+sleep_mode=deep refuse old-kernel 'missing GS201 sleep driver'
+mkdir -p "$sys/devices/gs201-sleep"
+echo '[s2idle]' >"$sys/power/mem_sleep"
+sleep_mode=deep refuse no-deep 'deep unavailable'
+echo '[s2idle] deep' >"$sys/power/mem_sleep"
+sleep_mode=deep bash guard.sh check | grep -qx 'Ready for deep'
+radio=$sys/bus/pci/devices/0000:01:00.0
+mkdir -p "$radio/power"
+echo 0x14e4 >"$radio/vendor"
+echo 0x4441 >"$radio/device"
+echo enabled >"$radio/power/wakeup"
+sleep_mode=deep refuse pci-wake 'power/wakeup is enabled'
+echo disabled >"$radio/power/wakeup"
+echo 's2idle [deep]' >"$sys/power/mem_sleep"
+sleep_mode=deep bash guard.sh check | grep -qx 'Ready for deep'
+sleep_mode=deep reason=ssh refuse deep-ssh 'active SSH connection'
+echo 1 >"$sys/class/power_supply/max77759-charger/online"
+sleep_mode=deep refuse deep-charger 'online is 1'
+echo 0 >"$sys/class/power_supply/max77759-charger/online"
 echo '[s2idle] deep' >"$sys/power/mem_sleep"
 reason=other refuse login 'another login'
 reason=ssh refuse ssh 'SSH connection'
