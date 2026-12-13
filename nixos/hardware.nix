@@ -13,8 +13,7 @@ let
   #  - aoc/camera/cpif/modem: those stacks load only from their own start services
   # Left out: omamobile-wifi.conf (it blacklists brcmfmac for their hang-marker start service;
   # Wi-Fi loads at boot here).
-  # Not omamobile-display.conf: its screen_off=2 sleeps and powers the panel down on every
-  # blank, and that shows a ~50 ms stripe of garbage (see boot.extraModprobeConfig below).
+  # Display policy is set below for this board and kernel.
   # Not omamobile-max77759.conf either: it blacklists tcpci_maxim, and Type-C runs through TCPM
   # here (DT overlays usbc-tcpm-test + usbc-role-test); gpio_max77759 stays blacklisted below.
   files = [ "acpm" "aoc" "bluetooth" "camera" "charger" "cpif" "fingerprint" "modem" ];
@@ -92,8 +91,9 @@ in
     SUBSYSTEM=="block", KERNEL=="sda", MODE="0000", ENV{UDISKS_IGNORE}="1"
     SUBSYSTEM=="block", KERNEL=="sd[a-d][0-9]*", ENV{UDISKS_IGNORE}="1"
 
-    # Keep the Mali-G710 powered while Panthor drives it: powering G3D back up needs a secure
-    # restore call (SMC) the kernel doesn't make yet (Omamobile GPU-PLAN), so no runtime suspend.
+    # Panthor runtime suspend without a G3D power domain did not reduce
+    # measured GPU rail power on Cheetah. Full domain cycling would also
+    # need secure context and clock restoration.
     ACTION=="add|bind", SUBSYSTEM=="platform", KERNEL=="28000000.gpu", ATTR{power/control}="on"
 
     # DMA-BUF heaps for libcamera's software ISP in the user session.
