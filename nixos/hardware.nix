@@ -81,6 +81,9 @@ in
     # add uevent race the power supply registration. Change at runtime through
     # /sys/class/power_supply/max77759-charger/charge_control_*_threshold (end 100: full).
     options max77759_charger charge_start_threshold=75 charge_end_threshold=80
+    # Deep sleep leaves all six ACPM thermal zones reading 10 C. AP_RESUME
+    # alone is insufficient. Re-enable the registered zones on wake.
+    options gs101_acpm_tmu gs201_pm=2
   '';
 
   services.udev.extraRules = ''
