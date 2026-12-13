@@ -3,7 +3,7 @@
 # So NixOS builds no initrd and installs no boot loader; the boot images are built from this
 # configuration (nixos/device.nix: system.build.cheetahBootImages) and written by
 # tools/push-boot.sh.
-{ config, lib, pkgs, modulesPath, kernel, extraKernelModules ? [ ], ... }:
+{ config, lib, pkgs, modulesPath, kernel, extraKernelModules ? [ ], km003c-slint, ... }:
 
 let
   keys = lib.splitString "\n" (lib.removeSuffix "\n" (builtins.readFile ../keys/authorized_keys));
@@ -129,6 +129,8 @@ in
     # debugging and measuring on the phone itself
     binutils psmisc jq grim wl-clipboard iw sqlite ripgrep powertop stress-ng bc libinput
     (python3.withPackages (p: [ p.numpy ]))
+    # the KM003C meter app (pkgs/km003c-slint.nix); its udev rule is in hardware.nix
+    km003c-slint
   ];
 
   # Swap in compressed RAM only (no swap on the UFS). The sysctls are the usual ones for zram:

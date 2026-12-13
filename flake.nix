@@ -25,6 +25,11 @@
       flake = false;
     };
     cheetah-shell.url = "git+file:///home/okhsunrog/cheetah_dev/cheetah-shell";
+    # The KM003C meter app (pkgs/km003c-slint.nix).
+    km003c-rs = {
+      url = "git+file:///home/okhsunrog/code/rust/km003c-rs";
+      flake = false;
+    };
     # The owner's VPN client (CLI service + Tauri GUI); its packages are built with our pkgs.
     floppa-vpn = {
       url = "git+file:///home/okhsunrog/code/floppa-vpn";
@@ -32,7 +37,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, omamobile, linux-cheetah-738, linux-cheetah-mods, floppa-vpn, pocketboot, cheetah-shell }:
+  outputs = { self, nixpkgs, omamobile, linux-cheetah-738, linux-cheetah-mods, floppa-vpn, pocketboot, cheetah-shell, km003c-rs }:
     let
       build = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${build};
@@ -43,6 +48,9 @@
         src = linux-cheetah-738; inherit omamobile; version = "7.3.8";
       };
       pocketbootPkg = crossMusl.pkgsStatic.callPackage ./pkgs/pocketboot.nix { src = pocketboot; };
+      km003cSlint = cross.callPackage ./pkgs/km003c-slint.nix {
+        target = nixpkgs.legacyPackages.aarch64-linux; src = km003c-rs;
+      };
 
       # Driver fixes ahead of kernel738, installed under updates/ (pkgs/kernel-modules.nix).
       kernelModules738 = cross.callPackage ./pkgs/kernel-modules.nix {
@@ -70,6 +78,7 @@
           # Boot images and the initramfs are built with the build machine's tools
           # (nixos/device.nix); pocketboot is static for the initramfs.
           buildPkgs = pkgs;
+          km003c-slint = km003cSlint;
           pocketboot = pocketbootPkg;
           extraKernelModules = nixpkgs.lib.optional (import ./kmods/list.nix != [ ]) kernelModules738;
         };
@@ -97,6 +106,7 @@
       packages.${build} = {
         initramfs = nixosSystem.config.system.build.cheetahInitramfs;
         pocketboot = pocketbootPkg;
+        km003c-slint = km003cSlint;
         kernel = kernel738;
         bootImages = bootImages738;
         bootImages-dev = bootImagesDev;

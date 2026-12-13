@@ -104,6 +104,22 @@
         "url": "file:///home/okhsunrog/code/floppa-vpn"
       }
     },
+    "km003c-rs": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797012607,
+        "narHash": "sha256-XVNV6YfAXX2rDdW5y3YzRPMvWW5UzuaO7oookWE0sHA=",
+        "ref": "refs/heads/main",
+        "rev": "d4bd9b6ba5a68954ec88776afa88d5d34670d1e9",
+        "revCount": 488,
+        "type": "git",
+        "url": "file:///home/okhsunrog/code/rust/km003c-rs"
+      },
+      "original": {
+        "type": "git",
+        "url": "file:///home/okhsunrog/code/rust/km003c-rs"
+      }
+    },
     "linux-cheetah-738": {
       "flake": false,
       "locked": {
@@ -204,6 +220,7 @@
       "inputs": {
         "cheetah-shell": "cheetah-shell",
         "floppa-vpn": "floppa-vpn",
+        "km003c-rs": "km003c-rs",
         "linux-cheetah-738": "linux-cheetah-738",
         "linux-cheetah-mods": "linux-cheetah-mods",
         "nixpkgs": "nixpkgs_2",
