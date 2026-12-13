@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: MIT
+/*
+ * Optional diagnostic map for Cheetah, applied after odpm. Leave it out
+ * of the normal boot overlay list. Meter the ten converters missing from
+ * the Android-compatible channel set. Only meter channel assignments
+ * change. Keep the external shunts, camera and AoC for comparison.
+ *
+ * The two maps overlap. Compare common rails across matched windows
+ * and keep the displaced channels separate. Adding both totals would
+ * count some power paths twice. Never infer a power-domain state from a
+ * converter label alone.
+ */
+/dts-v1/;
+/plugin/;
+
+&{/firmware/power-management/pmic-1/power-meter/channel@4} {
+	samsung,source = <0x07>; /* BUCK7M instead of BUCK2M */
+	label = "S7M_VDD_INT_M";
+};
+
+&{/firmware/power-management/pmic-1/power-meter/channel@a} {
+	samsung,source = <0x09>; /* BUCK9M instead of BUCK10M */
+	label = "S9M_LLDO3";
+};
+
+&{/firmware/power-management/pmic-2/power-meter/channel@2} {
+	samsung,source = <0x03>; /* BUCK3S instead of LDO9S */
+	label = "S3S_LLDO1";
+};
+
+&{/firmware/power-management/pmic-2/power-meter/channel@4} {
+	samsung,source = <0x06>; /* BUCK6S instead of BUCK2S */
+	label = "S6S_LLDO2";
+};
+
+&{/firmware/power-management/pmic-2/power-meter/channel@5} {
+	samsung,source = <0x07>; /* BUCK7S instead of BUCK4S */
+	label = "S7S_MLDO";
+};
+
+&{/firmware/power-management/pmic-2/power-meter/channel@6} {
+	samsung,source = <0x0a>; /* BUCK10S instead of BUCK5S */
+	label = "S10S_LLDO3";
+};
+
+&{/firmware/power-management/pmic-2/power-meter/channel@7} {
+	samsung,source = <0x0b>; /* BUCKD instead of BUCK8S */
+	label = "SD";
+};
+
+&{/firmware/power-management/pmic-2/power-meter/channel@9} {
+	samsung,source = <0x0c>; /* BUCKA instead of LDO7S */
+	label = "SA";
+};
+
+&{/firmware/power-management/pmic-2/power-meter/channel@a} {
+	samsung,source = <0x0d>; /* BUCKC instead of LDO14S */
+	label = "SC";
+};
+
+&{/firmware/power-management/pmic-2/power-meter/channel@b} {
+	samsung,source = <0x10>; /* BUCKBOOST instead of LDO2S */
+	label = "BB_HLDO";
+};

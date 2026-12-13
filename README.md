@@ -70,6 +70,19 @@ kernel modules. Run them before replacing a module overlay.
 nix build --no-link .#checks.x86_64-linux.cheetah-sleep .#checks.x86_64-linux.cheetah-sleep-kernel
 ~~~
 
+## Optional ODPM channel map
+
+The normal `odpm` overlay keeps the 24 channels used in the stock comparison.
+For a separate diagnostic build, append `"standby-bucks-odpm"` after `"odpm"`
+in `cheetah.boot.dtbOverlays`. Use the original channel map as the base.
+This replaces ten inputs on the two meters with the remaining converter
+outputs. The external shunts stay in place. The overlay contains no
+supply or regulator changes.
+
+Measure both variants in matched conditions. Treat the maps as separate
+sets of observations. Shared channels and cascaded regulators prevent
+adding their totals. Restore the normal map after the comparison.
+
 ## Safety
 
 - Never write LUN1/LUN2 (bootloader): this phone's BootROM rejects the public recovery BL1, a
