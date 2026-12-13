@@ -369,3 +369,122 @@ was interrupted by a separate system update before the first blank. It
 provides no optical outcome. The six completed generation 71 trials do
 not distinguish repeated frame submissions from repeated rate switches.
 Test that separation before attributing the issue to either subsystem.
+
+## First wake with independent input and frame schedules
+
+Generation 72, modules f335a2dc26, 2026-12-13. Each run started on a
+separate boot. The panel, DSIM and DECON build IDs matched across runs.
+The inherited-state reset ran at startup. The next blank used soft sleep
+with single_off and sleep_te disabled. Power went off near 354 s and
+back on near 356 s. The last 120 Hz interval ended at 347.64 s.
+
+The SHM test used the same pixels throughout. The static variant only
+redrew on configure. The busy variant also submitted the same buffer
+with damage in the nine intervals documented above. Key events every
+750 ms sustained the requested 120 Hz intervals independently of damage.
+The one-interval runs started at 261.63 or 225.25 s. Switches come from
+the kernel log. Frame counts are DECON frame_start deltas and match
+the flip deltas from the initial sample at 60–65 s to the pre-blank
+sample at about 350 s. These counts include the shell and exclude wake.
+
+| Client | 60↔120 switches | Seconds at 120 Hz | Frames | Shadow ratio | VSYS_PWR_DISPLAY, mW |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Static, nine intervals | 18 | 85.963 | 50 | 0.533 → 0.378 | 287.5 → 279.6 |
+| Static, one interval | 2 | 85.996 | 36 | 0.539 → 0.391 | 288.2 → 278.2 |
+| Repeated submissions, one interval | 2 | 122.356 | 5291 | 0.556 → 0.538 | 287.7 → 288.1 |
+| Static, one interval | 2 | 122.356 | 32 | 0.560 → 0.563 | 287.0 → 286.6 |
+
+The ratios use the same 20-frame medians as generation 71. The two
+power windows cover about 18 s each at 60 Hz and DBV 921, starting at
+approximately 166 and 368 s. They measure the display rail only. Each
+condition has one independent sample. The camera uses automatic exposure
+and white balance. The ratios describe the recorded chart, not gamma.
+
+All four runs had identical XR24 framebuffers, matching Natural LUT
+properties, bypassed matrices and identical 19-field panel snapshots.
+The DECON error, underrun and flip timeout counters stayed at zero.
+These checks do not read back the physical light output or DQE SRAM.
+
+A single 86 s interval reproduced the loss with 36 frames. Frequent
+switching and thousands of updates are both unnecessary for this symptom.
+A longer 120 Hz interval with repeated submissions preserved the shadows.
+The same 122 s key schedule with a static client also preserved them.
+There is insufficient evidence to infer a threshold or a protective
+duration from this sample.
+
+A retrospective timing comparison across generations 71 and 72 gives
+another candidate for a controlled test. At the 354 s blank, the six
+dark runs had 152.076–158.061 ms between the logged Sleep Out (11)
+and Display On (29) transfers. All three normal runs at that blank time
+had 140.594–140.847 ms. The short 65.8 s control was normal at 157.460 ms.
+Thus the long interval alone cannot diagnose the failure. It includes
+waiting for DECON to start and finish the black frame. Log TE phase and
+vary the timing of the black frame independently of the workload.
+
+### Power sequencing and panel state
+
+The following comparisons use Google source trees. No Android bus trace
+was captured for these runs.
+
+* Google's [S6E3HC4 driver][hc4] issues Sleep In only for PANEL_STATE_OFF.
+  Returning from OFF resets the panel before initialization. BLANK skips
+  Sleep In and retains the panel. The [common driver][common-panel]
+  distinguishes these states during disable and unprepare. Our soft
+  sleep sends Sleep In and replays cold initialization without reset.
+  A reset restored shadows in earlier tests. Forcing it on every blank
+  previously caused a brief band of garbage (kernel commit 3167248486).
+* Google [changed the ordering before VREG][vreg-change]. In [5.10][hc4-old]
+  the driver forces the panel features to a baseline at 60 Hz and waits
+  a frame before Display Off. In 6.1 it reapplies manual HS mode, HBM
+  off and changeable TE, then waits for vsync. At 60 Hz with changeable
+  TE it checks the observed period. Our same-rate request can return
+  immediately. The generation 71 TE experiment waited **after** Display
+  Off and the VREG/AMP writes.
+* During a rate change within HS, Google conditionally updates TE width,
+  IRC, compensation and HS entry. Our rate path writes them all, including
+  an intermediate 60 00 before 60 01 when returning to 60 Hz. Both HC4
+  and [HC3-C10][hc3] require the related early-exit and frequency commands
+  to stay together. The Google driver queues and flushes this group.
+  The local DSIM sends individual transfers. Neither the warnings about
+  flicker nor these differences identify the cause of the shadow loss.
+
+### Supply readback
+
+The live panel node lacks vddi-supply, vddd-supply and vci-supply.
+All three consumers appear under regulator-dummy. The separate S2MPG12
+devices report the programmed voltage and enable state. These are
+register readbacks, not measurements at the panel pins.
+
+In the 122 s static run, samples at 345.03, 355.03 and 363.04 s
+covered 120 Hz, panel_asleep=1 and 60 Hz after wake. At each sample
+LDO27M was enabled at 3,025,000 µV and LDO28M at 1,200,000 µV, both
+with zero registered users. This was a healthy wake. We did not record
+these PMIC values during the two faulty wakes. Brief transients between
+samples would be invisible here.
+
+Google's [Cheetah wiring][wiring] maps VCI to LDO27M and VDDD to LDO28M.
+The [HC4 override][override] selects [1,125,000 µV][voltages] for normal
+operation instead of the generic 1,200,000 µV. The common panel driver
+requests that value at handoff. The local pmic-1 driver implements both
+LDOs and the ACPM access table includes both control registers. The panel
+driver currently only bulk-enables or disables supplies. A DT link alone
+would not request the HC4 voltage. VDDI comes from [BUCKA][bucka], an
+always-on rail shared with audio. The local S2MPG13 driver exposes LDOs
+only. A GPIO reset on this build does not demonstrate a power cycle.
+
+For a controlled follow-up, first bind the supplies while preserving
+their existing settings and keeping shared power on. Verify the consumer
+tree and handoff. Then isolate the HC4 normal VDDD request in a separate
+trial with the same first-wake schedule. Independently test Google's
+feature reset and wait before Display Off with the original supply
+settings. Monitor the first wake, blank artifacts, and off-state power.
+
+[hc4]: https://android.googlesource.com/kernel/google-modules/display/samsung/+/2606e7143f21c4ff9be51d94922c1106a3aec071/panel/panel-samsung-s6e3hc4.c#1033
+[common-panel]: https://android.googlesource.com/kernel/google-modules/display/samsung/+/5a7677a080329e38b6cdd4c174bfc97c0fb3c627/panel/panel-samsung-drv.c#4433
+[vreg-change]: https://android.googlesource.com/device/google/pantah-kernel/+/43c62c0af84e1c2397dd0c133365ac9ec5e103cd#59
+[hc4-old]: https://android.googlesource.com/kernel/google-modules/display/+/0137241105270acf53c329e899ea9c4b6b1c8e66/samsung/panel/panel-samsung-s6e3hc4.c#1101
+[hc3]: https://android.googlesource.com/kernel/google-modules/display/+/19cb8d3d2e06318a3f76574195bb7418c485d08e/samsung/panel/panel-samsung-s6e3hc3-c10.c#348
+[wiring]: https://android.googlesource.com/kernel/devices/google/pantah/+/f72c062f05eee1d45a4c43ca1f53ad41116f547f/dts/gs201-cheetah-display-common.dtsi#10
+[override]: https://android.googlesource.com/kernel/devices/google/pantah/+/f72c062f05eee1d45a4c43ca1f53ad41116f547f/dts/gs201-cheetah-display.dtsi#52
+[voltages]: https://android.googlesource.com/kernel/devices/google/pantah/+/f72c062f05eee1d45a4c43ca1f53ad41116f547f/dts/gs201-cheetah-display-constants.dtsi#10
+[bucka]: https://android.googlesource.com/kernel/devices/google/gs201/+/606d4345bc0dc66e3bc0a8deaa97cc288bbf53d1/dts/gs201-pmic.dtsi#892
