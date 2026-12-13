@@ -45,9 +45,9 @@ both expected blockers. Touch wake is opt-in via `cheetah.sleep.wakeOnTouch`.
 | `"s2idle"` | `SuspendState=freeze` | Device suspend and per-CPU idle. |
 | `"deep"` | `SuspendState=mem`, `MemorySleepMode=deep` | GS201 SYS_SLEEP, Wi-Fi firmware retained, PCI wake disabled for BCM4389. |
 
-For a supervised trial, first use the matching boot images, device tree
-and modules. Set `cheetah.sleep.mode = "deep";` in the board configuration.
-The kernel still boots with `mem_sleep_default=s2idle`. Check the effective
+Cheetah selects `"deep"` in the board configuration. Use
+`cheetah.sleep.mode = "s2idle";` for the fallback. The kernel still boots
+with `mem_sleep_default=s2idle`. Check the effective
 settings with `systemd-analyze cat-config systemd/sleep.conf`. The deep
 policy requires `/sys/devices/gs201-sleep`. Switching between the two
 policies on identical kernel and DT images only requires a system generation.

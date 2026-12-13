@@ -21,6 +21,8 @@ in
   boot.initrd.enable = false;
   # Cheetah owns blanking. The sleep service follows completed panel transitions.
   cheetah.sleep.automatic = true;
+  # Request GS201 SYS_SLEEP through logind after the battery and panel checks.
+  cheetah.sleep.mode = "deep";
   boot.loader.grub.enable = false;
   boot.loader.initScript.enable = false;
   # The DTB's bootargs are cheetah.boot.bootargs ++ boot.kernelParams (nixos/device.nix); NixOS
