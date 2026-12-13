@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# The guard sees only fixtures and mock commands, including systemctl.
+set -euo pipefail
+cd "$(dirname "$0")"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export panel=$work/asleep sys=$work/sys proc=$work/proc devices=$work/dev seat_user=test
+bin=$work/bin
+mkdir -p "$sys"/{power,class/power_supply/{max77759-charger,pca9468-charger},class/typec,class/udc/ctrl,class/usb_role/port} "$proc" "$devices" "$bin"
+export PATH="$bin:$PATH" record=$work/requests
+cat > "$bin/cmd" <<'STUB'
+#!/usr/bin/env bash
+case "${0##*/}" in
+    systemctl)
+        if [[ $1 == is-active ]]; then
+            [[ $3 == cheetah-shell.service || ${reason:-} == call ]]
+        elif [[ "$*" == "--no-ask-password --check-inhibitors=yes suspend" ]]; then
+            echo requested >>"$record"
+        else exit 2
+        fi ;;
+    systemd-inhibit)
+        if [[ ${reason:-} == block ]]; then
+            echo '[{"mode":"block","what":"idle:sleep"}]'
+        else
+            echo '[{"mode":"delay","what":"sleep"},{"mode":"block","what":"idle"}]'
+        fi ;;
+    ss)
+        [[ ${reason:-} != query ]] || exit 1
+        if [[ ${reason:-} == ssh ]]; then echo active; fi ;;
+    busctl) echo '{"data":[{"/call":{"org.freedesktop.ModemManager1.Call":{}}}]}' ;;
+    id) echo 1000 ;;
+    setpriv)
+        if [[ ${reason:-} == lit ]]; then echo 0 >"$panel"; fi
+        if [[ ${reason:-} == audio ]]; then
+            echo '[{"type":"PipeWire:Interface:Node","info":{"state":"running","props":{"media.class":"Stream/Output/Audio"}}}]'
+        elif [[ ${reason:-} == unavailable ]]; then
+            exit 1
+        else
+            echo '[{"type":"PipeWire:Interface:Node","info":{"state":"suspended"}}]'
+        fi ;;
+    fuser) [[ ${reason:-} == camera ]] ;;
+    pgrep) [[ ${reason:-} == update ]] ;;
+    *) exit 2 ;;
+esac
+STUB
+chmod +x "$bin/cmd"
+for name in systemctl systemd-inhibit ss id setpriv busctl fuser pgrep; do
+    ln -s cmd "$bin/$name"
+done
+test "$(command -v systemctl)" = "$bin/systemctl"
+echo '[s2idle] deep' >"$sys/power/mem_sleep"
+echo '[none] devices' >"$sys/power/pm_test"
+echo 'not attached' >"$sys/class/udc/ctrl/state"
+echo device >"$sys/class/usb_role/port/role"
+echo 0 >"$sys/class/power_supply/max77759-charger/online"
+echo 0 >"$sys/class/power_supply/pca9468-charger/online"
+touch "$devices/video0"
+refuse() {
+    if bash guard.sh request >"$work/status" 2>&1 || [[ -e "$record" ]]; then
+        echo "Unexpected suspend while testing $1" >&2
+        exit 1
+    fi
+    grep -Fq "$2" "$work/status" || { cat "$work/status"; exit 1; }
+}
+echo 0 >"$panel"
+refuse awake 'is 0'
+echo 1 >"$panel"
+echo 1 >"$sys/class/power_supply/max77759-charger/online"
+refuse charger 'online is 1'
+echo 0 >"$sys/class/power_supply/max77759-charger/online"
+echo host >"$sys/class/usb_role/port/role"
+refuse otg 'USB host'
+echo device >"$sys/class/usb_role/port/role"
+mkdir "$sys/class/typec/port0-partner"
+refuse cable 'USB-C partner'
+rmdir "$sys/class/typec/port0-partner"
+echo configured >"$sys/class/udc/ctrl/state"
+refuse gadget 'is configured'
+echo 'not attached' >"$sys/class/udc/ctrl/state"
+echo 's2idle [deep]' >"$sys/power/mem_sleep"
+refuse deep 's2idle unavailable'
+echo '[s2idle] deep' >"$sys/power/mem_sleep"
+reason=ssh refuse ssh 'SSH connection'
+reason=query refuse unknown 'cannot check SSH'
+reason=audio refuse stream 'media playing'
+reason=unavailable refuse unknown 'cannot query PipeWire'
+reason=block refuse inhibitor 'sleep inhibitor'
+reason=call refuse call 'call present'
+reason=camera refuse camera 'camera or codec'
+reason=update refuse maintenance 'system maintenance'
+reason=lit refuse race 'is 0'
+echo 1 >"$panel"
+bash guard.sh check
+test ! -e "$record"
+bash guard.sh request
+grep -qx requested "$record"
+echo "Sleep guards passed"
