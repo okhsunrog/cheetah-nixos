@@ -84,17 +84,24 @@ A dash indicates missing or reversed endpoints. Keep the original file
 to examine the full sequence. Use an optical observation to classify
 the appearance of the screen.
 
-### Separating the two sleep changes
+### Comparing panel sleep sequences
 
-The diagnostic GS201 build exposes two independent, root-controlled
-switches. Both start disabled on each boot. Change them while the display
-is awake, before testing the first Power cycle. Save the original values
-if the session will continue after the test.
+Record the current values before testing the first Power cycle and
+restore them afterwards. Defaults vary across kernel builds. The first
+blank during boot resets inherited state independently of the switches.
 
 | Setting in sysfs | Effect when enabled |
 | --- | --- |
-| `/sys/module/panel_samsung_s6e3hc4/parameters/single_off` | Skip the panel driver's second Display Off when backlight blanking already succeeded. An unsuccessful first attempt still allows a retry. |
-| `/sys/module/gs_decon/parameters/sleep_te` | After Display Off, wait for the next hardware TE edge with the trigger masked, then allow 8.82 ms before Sleep In. |
+| `/sys/module/panel_samsung_s6e3hc4/parameters/single_off` | Skip a second Display Off when backlight blanking succeeded. A failed transfer still allows a retry. |
+| `/sys/module/panel_samsung_s6e3hc4/parameters/soft_sleep` | Keep supplies on and leave reset deasserted during sleep after native initialization. |
+| `/sys/module/panel_samsung_s6e3hc4/parameters/reset_on_wake` | Pulse reset just before DSC initialization on return from soft sleep. Available from 6e67c3c436. |
+| `/sys/module/gs_decon/parameters/sleep_te` | After Display Off, wait for a hardware TE edge with the trigger masked, then allow 8.82 ms before Sleep In. |
+
+`pre_off_f7_to_28` measures the time between the last successful F7 0F
+frequency update before blank and the first successful Display Off.
+`11_to_29` measures Sleep Out to Display On. A reset on prepare adds time
+to `prepare_to_11`, before this interval. Use the module parameters and
+the trace together. The trace has no direct GPIO measurement.
 
 The host command `cargo run --locked -- wake wake.txt` reports the
 observed count of successful Display Off commands and the time from the

@@ -57,19 +57,21 @@ fn summary(header: &str, events: &[Event], out: &mut impl Write) -> Result<()> {
     let dropped = dropped.parse::<u32>()?;
     let marker = |name: &str| events.iter().find(|e| e.name == name);
     let command = |cmd: &str| events.iter().find(|e| e.tx == Some(cmd) && e.value > 0);
-    let off = events
-        .iter()
-        .filter(|e| e.tx == Some("28") && e.value > 0)
-        .count();
+    let offs = events.iter().filter(|e| e.tx == Some("28") && e.value > 0);
+    let first_off = offs.clone().next();
+    let last_off = offs.clone().next_back();
+    let off = offs.count();
+    // A cold init issues additional frequency updates after Sleep Out.
+    let pre_off_update = first_off.and_then(|end| {
+        events.iter().rev().find(|e| {
+            e.ns < end.ns && e.value > 0 && e.tx.is_some_and(|tx| tx.eq_ignore_ascii_case("f70f"))
+        })
+    });
     let te_wait = marker("sleep_te_wait");
     let te_result = marker("sleep_te_edge");
     let te_edge = te_result.filter(|e| e.value == 0);
     let on = command("29");
     let sleep_in = command("10");
-    let last_off = events
-        .iter()
-        .rev()
-        .find(|e| e.tx == Some("28") && e.value > 0);
     let last_amp = events
         .iter()
         .rev()
@@ -156,6 +158,12 @@ fn summary(header: &str, events: &[Event], out: &mut impl Write) -> Result<()> {
         delta(last_amp, sleep_in),
         delta(te_wait, te_result),
         delta(te_edge, sleep_in),
+    )?;
+    writeln!(
+        out,
+        "  ms: pre_off_f7_to_28={} 11_to_29={}",
+        delta(pre_off_update, first_off),
+        delta(command("11"), on),
     )?;
     writeln!(
         out,
@@ -258,6 +266,26 @@ cycle 7 dropped 0
             assert!(out.contains(expected), "{out}");
         }
         assert!(!out.contains("missing="));
+    }
+
+    #[test]
+    fn pre_off_delay_excludes_init_retries_and_the_second_display_off() {
+        let out = render(
+            "cycle 1 dropped 0
+1000000 tx 4 2 f70f
+2000000 tx 4 2 F70F
+3000000 tx -110 500 f70f
+19000000 tx 4 3 28
+43000000 tx 4 3 28
+100000000 tx 4 4 11
+234000000 tx 4 2 f70f
+251000000 tx 4 3 29
+cycle 2 dropped 0
+300000000 tx 4 3 28
+400000000 tx 4 2 f70f",
+        );
+        assert!(out.contains("pre_off_f7_to_28=17.000 11_to_29=151.000"));
+        assert!(out.contains("pre_off_f7_to_28=- 11_to_29=-"));
     }
 
     #[test]
