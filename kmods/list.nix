@@ -2,6 +2,7 @@
 # tools/kmods-pack.sh exports these dirs from the kernel branch into kernel/kmods-src.
 # Empty the list once the flake's kernel input has caught up with these commits.
 [
+  { dir = "drivers/phy/samsung"; obj = "phy-gs201-pcie"; } # inactive link isolation for deep sleep
   { dir = "drivers/usb/typec/tcpm"; obj = "tcpm"; } # serialize early port_type requests
   { dir = "drivers/gpu/drm/google"; obj = "gs-decon"; kbuild = ''
       obj-m += gs-decon.o
