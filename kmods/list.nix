@@ -2,6 +2,11 @@
 # tools/kmods-pack.sh exports these dirs from the kernel branch into kernel/kmods-src.
 # Empty the list once the flake's kernel input has caught up with these commits.
 [
+  { dir = "drivers/soc/google/aoc"; obj = "aoc_core"; kbuild = ''
+      ccflags-y += -I$(src)
+      obj-m += aoc_core.o
+      aoc_core-y := aoc.o aoc_ipc_core.o aoc_firmware.o aoc_service_core.o aoc_v1.o aoc_sensor_power.o
+    ''; } # Retain BLK_AOC for suspend to RAM.
   { dir = "drivers/phy/samsung"; obj = "phy-gs201-pcie"; } # inactive link isolation for deep sleep
   { dir = "drivers/usb/typec/tcpm"; obj = "tcpm"; } # serialize early port_type requests
   { dir = "drivers/gpu/drm/google"; obj = "gs-decon"; kbuild = ''
