@@ -31,6 +31,45 @@ working Android on slot A. Built on the hardware work of [Omamobile](https://git
 - `ssh cheetah-wifi` / `cheetah.lan` (10.77.77.139, static lease on the router) when off the cable.
 - First install / full reflash from fastboot: `tools/flash-slot-b.sh IMAGES [ROOTFS_SPARSE]`.
 
+## System sleep
+
+The compositor turns the panel off. The watcher then waits for
+`cheetah.sleep.delaySeconds` (30 by default) and checks the panel,
+charging, USB, logins, SSH, inhibitors, media and calls before asking
+logind to suspend. `cheetah-sleep check` reports the first blocker without
+requesting sleep. A connected USB cable and an active SSH session are
+both expected blockers. Touch wake is opt-in via `cheetah.sleep.wakeOnTouch`.
+
+| `cheetah.sleep.mode` | logind configuration | Board behavior |
+|---|---|---|
+| `"s2idle"` | `SuspendState=freeze` | Device suspend and per-CPU idle. |
+| `"deep"` | `SuspendState=mem`, `MemorySleepMode=deep` | GS201 SYS_SLEEP, Wi-Fi firmware retained, PCI wake disabled for BCM4389. |
+
+For a supervised trial, first use the matching boot images, device tree
+and modules. Set `cheetah.sleep.mode = "deep";` in the board configuration.
+The kernel still boots with `mem_sleep_default=s2idle`. Check the effective
+settings with `systemd-analyze cat-config systemd/sleep.conf`. The deep
+policy requires `/sys/devices/gs201-sleep`. Switching between the two
+policies on identical kernel and DT images only requires a system generation.
+Reboot into it so the PCI wake rule also runs on interface creation.
+Choose the matching s2idle generation to revert the policy. A generation
+change alone cannot undo a kernel image or DT update.
+
+For the first physical Power test use an independent RTC backup.
+Check the boot ID and both `sleep_soc_down` and `sleep_mif_down` in
+`/sys/kernel/debug/gs201_flexpmu` before and after the test. Check
+`/sys/kernel/debug/gs201_sleep` for the CPU hint, wake status and
+restored rails. A successful PM request alone does not establish MIF
+collapse. Wi-Fi can reconnect after a wake. It cannot wake this port
+from SYS_SLEEP on an incoming network packet.
+
+The host checks cover both policies, a mocked guard and the release
+kernel modules. Run them before replacing a module overlay.
+
+~~~sh
+nix build --no-link .#checks.x86_64-linux.cheetah-sleep .#checks.x86_64-linux.cheetah-sleep-kernel
+~~~
+
 ## Safety
 
 - Never write LUN1/LUN2 (bootloader): this phone's BootROM rejects the public recovery BL1, a

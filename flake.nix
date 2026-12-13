@@ -116,6 +116,11 @@
         default = bootImages738;
       };
       nixosConfigurations.cheetah = nixosSystem;
+      checks.${build} = import ./pkgs/cheetah-sleep/checks.nix {
+        inherit pkgs;
+        system = nixosSystem;
+        kernel = kernel738;
+      };
 
       # Incremental kernel work outside the sandbox: same cross toolchain and .config as the
       # Nix build. make ARCH=arm64 CROSS_COMPILE=$CROSS_COMPILE O=../out ...

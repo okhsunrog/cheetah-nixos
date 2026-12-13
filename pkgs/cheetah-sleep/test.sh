@@ -41,6 +41,8 @@ case "${0##*/}" in
     id) echo 1000 ;;
     setpriv)
         if [[ ${reason:-} == lit ]]; then echo 0 >"$panel"; fi
+        if [[ ${reason:-} == pme ]]; then echo enabled >"$sys/bus/pci/devices/0000:01:00.0/power/wakeup"; fi
+        if [[ ${reason:-} == plugged ]]; then echo 1 >"$sys/class/power_supply/max77759-charger/online"; fi
         if [[ ${reason:-} == audio ]]; then
             echo '[{"type":"PipeWire:Interface:Node","info":{"state":"running","props":{"media.class":"Stream/Output/Audio"}}}]'
         elif [[ ${reason:-} == unavailable ]]; then
@@ -107,6 +109,16 @@ echo disabled >"$radio/power/wakeup"
 echo 's2idle [deep]' >"$sys/power/mem_sleep"
 sleep_mode=deep bash guard.sh check | grep -qx 'Ready for deep'
 sleep_mode=deep reason=ssh refuse deep-ssh 'active SSH connection'
+sleep_mode=deep reason=pme refuse late-pme 'power/wakeup is enabled'
+echo disabled >"$radio/power/wakeup"
+sleep_mode=deep reason=plugged refuse late-power 'online is 1'
+echo 0 >"$sys/class/power_supply/max77759-charger/online"
+echo 'none [core]' >"$sys/power/pm_test"
+sleep_mode=deep refuse debug 'PM debug test active'
+echo '[none] core' >"$sys/power/pm_test"
+sleep_mode=deep bash guard.sh request
+test "$(cat "$record")" = requested
+rm "$record"
 echo 1 >"$sys/class/power_supply/max77759-charger/online"
 sleep_mode=deep refuse deep-charger 'online is 1'
 echo 0 >"$sys/class/power_supply/max77759-charger/online"
