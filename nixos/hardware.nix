@@ -156,6 +156,12 @@ in
       for i in $(seq 60); do
         if [ -e /sys/devices/system/cpu/cpufreq/boost ] &&
            ls /sys/bus/platform/devices/max77759-charger*/droop_test >/dev/null 2>&1; then
+          # ACPM frequency transitions take hundreds of microseconds. Coalesce
+          # short bursts without changing boost or the thermal frequency caps.
+          rate=/sys/devices/system/cpu/cpufreq/schedutil/rate_limit_us
+          if [ -w "$rate" ]; then
+            echo 2000 > "$rate"
+          fi
           echo 1 > /sys/devices/system/cpu/cpufreq/boost
           exit 0
         fi
