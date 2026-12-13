@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: MIT
+/*
+ * Pixel 7 Pro, S6E3HC4. Keep the two display LDOs on across the
+ * bootloader handoff, the initial reset and soft sleep. The individual
+ * enable/disable sequence for a cold power cycle is a separate change.
+ * The ranges and the panel-specific normal voltage come from the CP4A
+ * device tree. Only the Samsung panel driver requests the HC4 voltage.
+ */
+/dts-v1/;
+/plugin/;
+
+&{/firmware/power-management/pmic-1} {
+	regulators {
+		panel_vci: ldo27m {
+			regulator-name = "ldo27m";
+			regulator-min-microvolt = <3025000>;
+			regulator-max-microvolt = <3025000>;
+			regulator-boot-on;
+			regulator-always-on;
+		};
+
+		panel_vddd: ldo28m {
+			regulator-name = "ldo28m";
+			regulator-min-microvolt = <1050000>;
+			regulator-max-microvolt = <1200000>;
+			regulator-boot-on;
+			regulator-always-on;
+		};
+	};
+};
+
+&panel {
+	/* The amps and VDDI share BUCKA. Reuse its always-on fixed
+	 * representation until the S2MPG13 driver supports bucks.
+	 */
+	vddi-supply = <&amp_va>;
+	vci-supply = <&panel_vci>;
+	vddd-supply = <&panel_vddd>;
+	vddd-normal-microvolt = <1125000>;
+};
