@@ -283,3 +283,89 @@ waits for vsync after the display-off sequence before Sleep In. A useful
 controlled comparison would isolate duplicate suppression from the wait.
 The repeated sequence also occurs with normal shadows, so the trace
 alone cannot attribute the symptom to it.
+
+## Comparing Display Off and sleep synchronization
+
+Generation 71 used the same system packages, kernel image and installed
+shell as generation 70. Changes were confined to the S6E3HC4, DSIM and
+DECON modules. The kernel commits were 192970755e and 050a109650.
+The two diagnostic parameters start disabled. To keep the inherited
+panel handover identical, the test selected each combination after
+startup and before the first Power blank. All runs used the original
+normal soft-sleep path and the same framebuffer, Natural LUTs and DBV 921.
+
+The 60 Hz DECON hardware TE counter continued to advance with the frame
+trigger masked. The driver sampled that counter for up to 20 ms while
+vblank was off. The synchronized path waited another 8820 µs after
+detecting an edge, matching the 8400 µs TE width and 5% margin used
+in the Google S6E3HC4 and common panel drivers. This estimates the
+falling edge. It does not sample the TE wire or implement Google's
+pre-Display-Off handling of changeable TE.
+
+Each main trial replayed the same scheduled interactive intervals and
+Power press as generation 70, starting once on a fresh boot. The client
+used the same pixels for all updates. Before and after hashes covered
+the entire framebuffer. The camera statistic below is the median of
+20 per-frame (Y40 − Y0) / (Y96 − Y0) samples in each stable window.
+This differs slightly from the earlier five-frame calculation. These
+are correlated samples of one panel state, not independent wake trials.
+
+| First soft wake | Display Off count | AMP to Sleep In, ms | Detected TE to Sleep In, ms | Shadow ratio |
+| --- | ---: | ---: | ---: | ---: |
+| Control | 2 | 0.023 | — | 0.540 → 0.318 |
+| Single Display Off | 1 | 0.022 | — | 0.531 → 0.298 |
+| TE wait | 2 | 20.411 | 8.893 | 0.508 → 0.315 |
+| Both | 1 | 25.661 | 8.904 | 0.545 → 0.347 (camera reconnected) |
+
+The two waits succeeded. Waiting for the TE edge took 11.500 ms with
+both off sequences and 16.736 ms with one. The total AMP to Sleep In
+time includes this wait and the subsequent margin. The count of recorded
+DSI transfers fell from 94 to 85 with single_off. The control had the
+same dark appearance as the first captured transition on generation 70.
+Each switch alone and their combination still produced crushed shadows.
+These observations rule out either change as a sufficient fix for this
+replay. They do not prove that the off sequence has no effect on incidence.
+
+The webcam disconnected before the fourth blank. Its replacement burst
+was taken after reconnecting and repositioning the camera, with no
+further sleep and an unchanged framebuffer and wake trace. At this new
+position a continuous recording across a GPIO reset measured 0.355
+before and 0.527 after recovery. VSYS_PWR_DISPLAY at DBV 921 and
+60 Hz measured 273.9 mW over 9.16 s before and 284.0 mW over 15.28 s
+after reset (the initial 120 Hz interval was excluded). This is one
+paired observation. The power delta has not been validated as a
+classifier for this problem.
+
+### Timing controls
+
+For a separate short run on another boot, the same SHM client stayed
+static and Power was pressed at 65.8 s of uptime. Wake after 2.104 s
+kept the ratio at 0.546 → 0.541. Black request to frame start was
+14.974 ms. A long delay there can also occur on a healthy wake.
+
+On another boot we kept the same static image and restored the original
+354 s blank time and final input burst, omitting the earlier interactive
+intervals. The ratio was 0.528 → 0.527. Display power over 18 s windows
+at 60 Hz was 282.9 and 282.7 mW. This run logged a flip timeout at
+10.196 s before the inherited-state reset. The counter stayed at one
+throughout the measurements. The original symptom and both full-load
+controls occurred without a flip timeout.
+
+The complete panel snapshots (all 19 fields plus rate and brightness)
+were identical across the four main runs and both static controls. TE On
+(35) took 4–6 µs in all four main runs, despite taking 816 µs at the
+first captured failure on generation 70. The long transfer is therefore
+unnecessary for this symptom.
+
+Across generations 70 and 71 the original full workload on the first
+soft wake produced two failures in two independent boots. The three
+modified full-load variants each failed on their one boot. A repeated
+workload after GPIO reset on the same boot had stayed normal. The earlier
+47 post-recovery wake samples exercised different conditions and should
+not be pooled with first soft wakes to estimate a failure rate.
+
+An additional trial with the original input timing but static content
+was interrupted by a separate system update before the first blank. It
+provides no optical outcome. The six completed generation 71 trials do
+not distinguish repeated frame submissions from repeated rate switches.
+Test that separation before attributing the issue to either subsystem.
