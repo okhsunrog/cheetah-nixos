@@ -64,14 +64,14 @@ in
     "d /var/lib/cheetah-color 0750 root video -"
   ];
 
-  # Display: the DSI host may send DCS to the panel (brightness 0x51; proven in Omamobile's
-  # DISPLAY-PLAN D2). Screen off: stop DECON's frames and sleep the panel (screen_off=2). Their
-  # panel driver also held it in reset and removed its supplies, a full power-down that flashed an
-  # orange/blue band at the bottom for 2-4 frames; ours (patches/panel, soft_sleep) waits a frame
-  # after display off and keeps the supplies, as Android does on a normal blank.
+  # Park DECON and put the HC4 to sleep. Hold reset during blanking to
+  # clear retained shadow loss and reduce display power during the first
+  # sleep. The board keeps both display LDOs and shared BUCKA enabled.
+  # soft_sleep=1 defers the pulse until wake if a panel flashes on blank.
   boot.extraModprobeConfig = ''
     options gs_dsim_cmd allow_tx=1
     options gs_decon screen_off=2 dqe=3
+    options panel_samsung_s6e3hc4 soft_sleep=0
     # Omamobile's MAX77759 bring-up list minus tcpci_maxim: the GPIO cell drives the external
     # VBUS boost and the input switch (host mode), not described yet.
     blacklist gpio_max77759

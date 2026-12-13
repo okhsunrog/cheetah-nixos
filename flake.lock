@@ -107,10 +107,10 @@
     "linux-cheetah-738": {
       "flake": false,
       "locked": {
-        "lastModified": 1797110175,
-        "narHash": "sha256-UzBIWEXlsbS2F+CUbBTcmPONhEtR2hF6Me/1Pu+9rBI=",
+        "lastModified": 1797123976,
+        "narHash": "sha256-Hz2xw8briHH0hn2MxD6HGk4SgN1/DL0EdsXrgErTAHs=",
         "ref": "cheetah-7.3.8",
-        "rev": "9d9d2d9f8db16115e21993d2b1aac5dd4eb23419",
+        "rev": "58a79db347d1c38856968992074928fd33b5a29a",
         "shallow": true,
         "type": "git",
         "url": "file:///home/okhsunrog/cheetah_dev/upstream/linux-omamobile"
@@ -125,8 +125,8 @@
     "linux-cheetah-mods": {
       "flake": false,
       "locked": {
-        "lastModified": 1797110193,
-        "narHash": "sha256-YAVhcfb6luN+4mK0oWwcGDO83zD+Codfi6UOsNipfcI=",
+        "lastModified": 1797125566,
+        "narHash": "sha256-n5qXsn+kcIDaRUj8jGSY1y7u9JwRHrZUKreH+MTPK+c=",
         "path": "/home/okhsunrog/cheetah_dev/kernel/kmods-src",
         "type": "path"
       },
