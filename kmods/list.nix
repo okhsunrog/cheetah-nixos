@@ -17,5 +17,23 @@
     ''; }                                                            # 10-bit HEVC/VP9, START fix
   { dir = "drivers/thermal"; obj = "thermal-virtual"; }
   { dir = "drivers/gpu/drm/google"; obj = "gs-dsim-cmd"; }        # idle power: underrun counter for gs-decon
-  { dir = "drivers/devfreq"; obj = "gs201-mif-devfreq"; }         # idle power: MIF DVFS        # skin estimate from NTC zones (new)
+  { dir = "drivers/devfreq"; obj = "gs201-mif-devfreq"; }         # idle power: MIF DVFS
+  # wifi-power: PCIe L1 substates. drivers/pci whole, because pcie-designware.h
+  # includes ../../pci.h (kernel.dev has no drivers/ headers).
+  { dir = "drivers/pci"; obj = "pcie-gs201"; kbuild = ''
+      obj-m += pcie-gs201.o
+      pcie-gs201-y := controller/dwc/pcie-gs201.o
+    ''; }
+  # wifi-power: brcmfmac deep sleep, pm2_sleep_ret, no register read in the poll.
+  { dir = "drivers/net/wireless/broadcom/brcm80211"; obj = "brcmfmac"; kbuild = ''
+      ccflags-y += -I$(src)/brcmfmac -I$(src)/include
+      ccflags-$(CONFIG_BRCMDBG) += -DDEBUG
+      obj-m += brcmfmac.o
+      brcmfmac-y := $(addprefix brcmfmac/, cfg80211.o chip.o fwil.o fweh.o p2p.o proto.o common.o core.o firmware.o fwvid.o feature.o btcoex.o vendor.o pno.o xtlv.o bcdc.o fwsignal.o commonring.o flowring.o msgbuf.o sdio.o bcmsdh.o pcie.o)
+      brcmfmac-$(CONFIG_BRCMDBG) += brcmfmac/debug.o
+      brcmfmac-$(CONFIG_BRCM_TRACING) += brcmfmac/tracepoint.o
+      brcmfmac-$(CONFIG_OF) += brcmfmac/of.o
+      brcmfmac-$(CONFIG_DMI) += brcmfmac/dmi.o
+      brcmfmac-$(CONFIG_ACPI) += brcmfmac/acpi.o
+    ''; }        # skin estimate from NTC zones (new)
 ]

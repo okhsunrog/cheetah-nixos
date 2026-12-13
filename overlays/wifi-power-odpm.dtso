@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: MIT
+/*
+ * Test only (docs/wifi-power.md, test W1): put the two always-on PCIe
+ * supplies of the Wi-Fi link on the S2MPG13 meter, in place of two channels
+ * that read ~0 on NixOS: LDO9S (GNSS core, GNSS off) and BUCK1S (camera,
+ * off). LDO3S is the 0.85 V and LDO18S the 1.8 V supply of PCIe GEN4A_1
+ * (stock's L3S_PCIE1 and L18S_PCIE1); Omamobile saw them drop from 71 + 48
+ * to 4 + 0 mW on panther once the link reached L1.2.
+ *
+ * ODPM source codes: LDOnS = 0x20 + n (LDO9S is 0x29 in odpm.dtso).
+ * Apply after odpm: cheetah.boot.dtbOverlays = [ ... "odpm" "wifi-power-odpm" ];
+ * Remove it after the test to get stock's channel map back.
+ */
+/dts-v1/;
+/plugin/;
+
+&{/firmware/power-management/pmic-2/power-meter/channel@2} {
+	samsung,source = <0x23>;
+	label = "L3S_PCIE1";
+};
+
+&{/firmware/power-management/pmic-2/power-meter/channel@3} {
+	samsung,source = <0x32>;
+	label = "L18S_PCIE1";
+};
