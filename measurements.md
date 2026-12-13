@@ -488,3 +488,136 @@ settings. Monitor the first wake, blank artifacts, and off-state power.
 [override]: https://android.googlesource.com/kernel/devices/google/pantah/+/f72c062f05eee1d45a4c43ca1f53ad41116f547f/dts/gs201-cheetah-display.dtsi#52
 [voltages]: https://android.googlesource.com/kernel/devices/google/pantah/+/f72c062f05eee1d45a4c43ca1f53ad41116f547f/dts/gs201-cheetah-display-constants.dtsi#10
 [bucka]: https://android.googlesource.com/kernel/devices/google/gs201/+/606d4345bc0dc66e3bc0a8deaa97cc288bbf53d1/dts/gs201-pmic.dtsi#892
+
+## Cheetah supply wiring and reset on wake
+
+Pixel 7 Pro, 2026-12-13. In the CP4A capture from this handset,
+`reference/stock-cp4a/live.dtb` gives the HC4 normal VDDD target and
+`regulator_summary.txt` shows the panel's corresponding 1,125 mV request.
+It also records VCI at 3,025 mV and the I/O rail shared with both audio
+amplifiers at 1,850 mV. The stock kernel log gives revision 0x800 (PVT).
+
+For the first tests a temporary DT overlay bound VCI to LDO27M and VDDD
+to LDO28M, keeping both enabled. VDDI shared the existing fixed amp-va
+model. Its 1,800 mV value was a board description. All readings here are
+programmed values, with no external voltage probe.
+
+* 72 with the overlay used the original panel module and retained 1,200 mV.
+* 73 added the HC4 normal voltage vote at handoff (8886e100ef). LDO28M
+  reported 1,125 mV before, during and after sleep.
+* 74 also replayed manual mode at 60 Hz before Display Off, waited one
+  frame, issued one Display Off with VREG/AMP and waited 20 ms before
+  Sleep In (c6f4be8626). This uses the Google 5.10 fallback without vblank.
+* 75 added a GPIO pulse at prepare before DSC and Sleep Out after soft
+  sleep (6e67c3c436). Supplies stay enabled. The inherited-state reset
+  on the first startup blank is separate.
+
+### Independent first Power cycles
+
+Each row used a fresh boot, the same test image, Natural, DBV 921 and
+the nine input intervals ending at about 347.64 s. The first Power blank
+was at 354 s. The camera recorded five samples per second. Ratios are
+medians over 20 stable frames per side. Power readings below are
+VSYS_PWR_DISPLAY over about 18 seconds at 60 Hz with the chart visible.
+
+| Build and condition | Shadow ratio | Display on, mW | Prepare to Sleep Out, ms | Sleep Out to Display On, ms |
+| --- | ---: | ---: | ---: | ---: |
+| 72, supplies connected | 0.553 → 0.427 | 288.1 → 333.5 | 0.801 | 148.793 |
+| 73, VDDD 1,125 mV | 0.547 → 0.363 | 287.0 → 279.1 | 0.062 | 144.359 |
+| 74, manual mode before Display Off | 0.546 → 0.362 | 287.6 → 280.3 | 0.044 | 142.276 |
+| 75, reset on wake | 0.561 → 0.554 | 288.3 → 288.0 | 22.816 | 140.741 |
+| 75, reset disabled | 0.548 → 0.367 | 288.2 → 280.4 | 0.069 | 153.475 |
+| 75, pulse on wake, repeated damage | 0.542 → 0.554 | 289.6 → 287.2 | 23.850 | 140.753 |
+| 75, hold during blank, repeated damage | 0.552 → 0.560 | 288.3 → 287.4 | 31.553 | 140.742 |
+| 76, hold during blank, repeated damage | 0.548 → 0.555 | 286.2 → 288.4 | 30.222 | 140.741 |
+
+The two static generation 75 trials used identical module build IDs
+and differed by the reset_on_wake switch. The trace confirmed the extra
+prepare time. The 74 trace recorded the manual rate group and a 23.197 ms
+wait from F7 0F to Display Off. AMP to Sleep In took 24.111 ms. The
+voltage change and shutdown sequence alone each allowed the same fault.
+Several faults also fell outside the earlier 152–158 ms timing cluster.
+
+### Consecutive sleeps without reboot
+
+In each follow-up, hold the panel asleep for 24.5 s. Sample the display
+energy counter seven times over about 18 s, checking panel_asleep=1
+and constant flip and frame_start counters. Measure the chart again
+after wake. The short first Power cycle and these subsequent long sleeps
+are different samples.
+
+| Condition at sleep entry | During sleep, mW | Shadow ratio after wake |
+| --- | ---: | ---: |
+| 73, dark, no reset | 125.3 | 0.385 |
+| 74, dark, no reset | 126.8 | 0.386 |
+| 75, normal, reset enabled | 7.8 | 0.562 |
+| 75 control boot, dark, reset re-enabled for the upcoming wake | 126.1 | 0.532 |
+| Same control boot, recovered, reset still enabled | 7.9 | 0.561 |
+
+The last two samples cover the same boot, user space and driver. Power
+fell by about 118 mW on the display rail during the next sleep after
+recovery. The pulse occurs **after** the measurement window, so the first
+high reading belongs to the state entered with the defect still present.
+The data do not establish which internal panel state was retained.
+Screen-on power changed in both directions across faulty runs.
+
+A separate 570-frame camera burst at approximately 30 fps across a
+generation 75 sleep and wake showed no visible bottom band. The chart
+ratio was 0.550 afterward. A short flash between exposures remains
+possible. The reset adds roughly 23 ms to prepare in the matched trial.
+
+### First sleep and board policy
+
+The two generation 75 trials with repeated damage used the same nine
+120 Hz intervals on independent boots. The first held reset deasserted
+while asleep and pulsed it on wake. The second set soft_sleep=N after
+startup so the driver asserted reset on blank. Both LDOs remained
+enabled. Voltage settings and camera setup stayed the same.
+
+| Trial | DECON frames before blank | First short sleep, mW | Later long sleep, mW | Ratio after long sleep |
+| --- | ---: | ---: | ---: | ---: |
+| 75, pulse on wake | 5,304 | 121.6 | 4.3 | 0.543 |
+| 75, hold during blank | 5,281 | 2.9 | 5.8 | 0.559 |
+| 76, hold during blank | 5,317 | 3.6 | 3.6 | 0.556 |
+
+For the short measurement we sampled the counter twice while
+panel_asleep=1, at approximately 354.6 and 355.9 seconds. This brief
+interval is more sensitive to meter timing than the long measurement.
+Each figure is a single window. The 5,304-frame run had one DECON flip
+timeout at 10.172 s before the inherited-state reset. The counter stayed
+at one from the initial sample through wake. The 5,281-frame run had
+no timeouts. Its long sleep came after four additional cycles and the
+chart was measured after dismissing the cover again, with the original
+framebuffer hash verified.
+
+In a continuous 1,440-frame recording at around 30 fps, four blanks
+with reset held had four contiguous dark intervals. The lower band
+showed no obvious bright flash. This is limited to this unit and
+the temporal resolution of the camera.
+
+Generation 76 (Nix 8de24a8, kernel 58a79db347, modules 6e67c3c436)
+sets soft_sleep=0 on Cheetah. The kernel's board DTS replaces the
+temporary overlay. S2MPG13 BUCKA reports 1,850 mV with the two amplifier
+VA consumers and panel VDDI. Its regmap access file reports read allowed,
+write denied for both 0x26 and 0x27. VCI and VDDD report 3,025 mV and
+1,125 mV. Supply enable counts include always-on constraints. Releasing
+the panel's votes during unprepare does not power down those rails.
+
+If a panel flashes during blank, setting soft_sleep=Y and leaving
+reset_on_wake=Y moves the reset to the following prepare. That path
+retained normal shadows here but drew more display power during the
+first short sleep. Do not infer the contents of the panel's internal
+memory or a specific failed register from the recovery.
+
+On generation 76 the kernel build ID, loaded module notes, both boot
+partition hashes and system profile matched the staged outputs. In the
+first sleep BUCKA use count fell from four to three, and both LDO counts
+from two to one. All voltages and enable states stayed unchanged. During
+the subsequent long sleep, flips stayed at 5,450 and frame starts at
+5,456. No flip timeouts, underruns or DECON errors were recorded.
+A further 570-frame burst on the installed kernel showed no bright
+bottom band during a 3.32 s blank. The ratio after wake was 0.554.
+
+These tests establish a working reset policy on this panel. They do
+not determine why the display controller sometimes retains a high-power
+state or prove that a reset prevents every future failure.
