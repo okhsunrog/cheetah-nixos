@@ -36,6 +36,13 @@ hardware_ready
 systemctl is-active --quiet cheetah-shell.service || deny "no active Cheetah session"
 peers=$(ss -Htn state established '( sport = :22 )') || deny "cannot check SSH"
 [[ -z "$peers" ]] || deny "active SSH connection"
+sessions=$(loginctl list-sessions --json=short) || deny "cannot check sessions"
+jq -e --arg user "$seat_user" '
+    type == "array" and
+    any(.[]; .user == $user and .seat == "seat0" and .class == "user") and
+    all(.[]; ((.class // "") | startswith("user") | not) or
+        (.user == $user and .seat == "seat0"))' \
+    <<<"$sessions" >/dev/null || deny "another login or missing local session"
 inhibitors=$(systemd-inhibit --list --json=short) || deny "cannot read inhibitors"
 jq -e 'type == "array" and all(.[];
     .mode == "delay" or ((.what | split(":") | index("sleep")) == null))' \
@@ -73,4 +80,8 @@ if [[ "${1:-check}" == check ]]; then
     echo "Ready for s2idle"
     exit 0
 fi
-exec systemctl --no-ask-password --check-inhibitors=yes suspend
+# The watcher runs as root, outside the local session. systemctl's client
+# check would reject the seat owner. Ask logind to honour both block and
+# block-weak locks even for root (SD_LOGIND_ROOT_CHECK_INHIBITORS).
+exec busctl --system call org.freedesktop.login1 /org/freedesktop/login1 \
+    org.freedesktop.login1.Manager SuspendWithFlags t 1

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The guard sees only fixtures and mock commands, including systemctl.
+# The guard sees only fixtures and mock commands, including busctl and systemctl.
 set -euo pipefail
 cd "$(dirname "$0")"
 work=$(mktemp -d)
@@ -14,9 +14,13 @@ case "${0##*/}" in
     systemctl)
         if [[ $1 == is-active ]]; then
             [[ $3 == cheetah-shell.service || ${reason:-} == call ]]
-        elif [[ "$*" == "--no-ask-password --check-inhibitors=yes suspend" ]]; then
-            echo requested >>"$record"
         else exit 2
+        fi ;;
+    loginctl)
+        if [[ ${reason:-} == other ]]; then
+            echo '[{"class":"user","user":"test","seat":"seat0"},{"class":"user","user":"guest"}]'
+        else
+            echo '[{"class":"user","user":"test","seat":"seat0"},{"class":"manager","user":"root"}]'
         fi ;;
     systemd-inhibit)
         if [[ ${reason:-} == block ]]; then
@@ -27,7 +31,12 @@ case "${0##*/}" in
     ss)
         [[ ${reason:-} != query ]] || exit 1
         if [[ ${reason:-} == ssh ]]; then echo active; fi ;;
-    busctl) echo '{"data":[{"/call":{"org.freedesktop.ModemManager1.Call":{}}}]}' ;;
+    busctl)
+        if [[ "$*" == "--system call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager SuspendWithFlags t 1" ]]; then
+            echo requested >>"$record"
+        else
+            echo '{"data":[{"/call":{"org.freedesktop.ModemManager1.Call":{}}}]}'
+        fi ;;
     id) echo 1000 ;;
     setpriv)
         if [[ ${reason:-} == lit ]]; then echo 0 >"$panel"; fi
@@ -44,10 +53,11 @@ case "${0##*/}" in
 esac
 STUB
 chmod +x "$bin/cmd"
-for name in systemctl systemd-inhibit ss id setpriv busctl fuser pgrep; do
+for name in systemctl loginctl systemd-inhibit ss id setpriv busctl fuser pgrep; do
     ln -s cmd "$bin/$name"
 done
 test "$(command -v systemctl)" = "$bin/systemctl"
+test "$(command -v busctl)" = "$bin/busctl"
 echo '[s2idle] deep' >"$sys/power/mem_sleep"
 echo '[none] devices' >"$sys/power/pm_test"
 echo 'not attached' >"$sys/class/udc/ctrl/state"
@@ -80,6 +90,7 @@ echo 'not attached' >"$sys/class/udc/ctrl/state"
 echo 's2idle [deep]' >"$sys/power/mem_sleep"
 refuse deep 's2idle unavailable'
 echo '[s2idle] deep' >"$sys/power/mem_sleep"
+reason=other refuse login 'another login'
 reason=ssh refuse ssh 'SSH connection'
 reason=query refuse unknown 'cannot check SSH'
 reason=audio refuse stream 'media playing'
