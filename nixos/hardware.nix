@@ -161,6 +161,13 @@ in
       for i in $(seq 30); do
         if [ -w "$control" ] && [ -e /sys/class/power_supply/p9412-wireless/present ] &&
            grep -qx Y /sys/module/max77759_charger/parameters/temp_guard; then
+          if [ -f /var/lib/cheetah-powerd/policy ]; then
+            read -r _ _ _ qi _ < /var/lib/cheetah-powerd/policy
+            if [ "$qi" = 0 ]; then
+              echo 0 > "$control"
+              exit 0
+            fi
+          fi
           echo 1 > "$control"
           grep -qx 1 "$control"
           exit 0
