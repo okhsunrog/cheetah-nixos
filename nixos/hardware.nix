@@ -148,6 +148,35 @@ in
       exit 1
     '';
   };
+  # Let the kernel select a verified EPP link, yield to USB and enforce
+  # the battery profile. Stopping this unit also drops an active WCIN load.
+  systemd.services.cheetah-qi-auto = {
+    description = "Enable supervised wireless charging on Cheetah";
+    wantedBy = [ "multi-user.target" ];
+    requires = [ "cheetah-qi.service" ];
+    after = [ "cheetah-qi.service" ];
+    serviceConfig = { Type = "oneshot"; RemainAfterExit = true; };
+    script = ''
+      control=/sys/class/power_supply/max77759-charger/device/wcin_auto
+      for i in $(seq 30); do
+        if [ -w "$control" ] && [ -e /sys/class/power_supply/p9412-wireless/present ] &&
+           grep -qx Y /sys/module/max77759_charger/parameters/temp_guard; then
+          echo 1 > "$control"
+          grep -qx 1 "$control"
+          exit 0
+        fi
+        sleep 1
+      done
+      echo "Qi receiver or supervised MAX77759 input unavailable" >&2
+      exit 1
+    '';
+    preStop = ''
+      control=/sys/class/power_supply/max77759-charger/device/wcin_auto
+      if [ -e "$control" ]; then
+        echo 0 > "$control"
+      fi
+    '';
+  };
   # POWER-Z KM003C: an early (71-) rule so uaccess gives the seat's user the device.
   services.udev.packages = [ (pkgs.callPackage ../pkgs/km003c-udev { }) ];
 
