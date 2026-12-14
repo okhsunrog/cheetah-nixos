@@ -31,11 +31,11 @@
         "vulkan-renderer": "vulkan-renderer"
       },
       "locked": {
-        "lastModified": 1797218691,
-        "narHash": "sha256-3z+gNIZqryr8YsJTTTv6ImW+ahx0d/pvACpFIUuhju0=",
+        "lastModified": 1797229034,
+        "narHash": "sha256-8NidrLKgOr/fwTHiIzzY1LvFngvKzsISCC23WTppXL8=",
         "ref": "refs/heads/main",
-        "rev": "78a7da71da6076d0dd9089bd74860455cd2bc3c7",
-        "revCount": 63,
+        "rev": "65906493f2bf355ed81fe4708836dfe4239fab98",
+        "revCount": 64,
         "type": "git",
         "url": "file:///home/okhsunrog/cheetah_dev/cheetah-shell"
       },
@@ -141,8 +141,8 @@
     "linux-cheetah-mods": {
       "flake": false,
       "locked": {
-        "lastModified": 1797226827,
-        "narHash": "sha256-Nvr2bI7rZFb7QTAZCdsK3kg/bFbRrpNOzpA5qbv3Cbc=",
+        "lastModified": 1797229233,
+        "narHash": "sha256-Ww2ttmXJy0GRHLct+IXPi8e8rqBT4qSkfv4MQoih91M=",
         "path": "/home/okhsunrog/cheetah_dev/kernel/kmods-src",
         "type": "path"
       },
