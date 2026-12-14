@@ -1,6 +1,9 @@
 # Cheetah sleep
 
-The Power key still belongs to the compositor. After DECON reports
+On the development phone Power only toggles the display. The shade's
+Sleep button requests system sleep explicitly. Automatic sleep is off.
+
+With the optional automatic policy enabled, after DECON reports
 `panel_asleep=1`, cheetah-auto-sleep waits 30 seconds before asking
 logind to suspend. Screen transitions restart the timer. While the
 screen is on the watcher blocks on POLLPRI. It requests no frames.
@@ -25,12 +28,10 @@ work that must continue, including new call stacks and updates.
     sudo systemctl start cheetah-auto-sleep.service
     journalctl -b -u cheetah-auto-sleep -u systemd-suspend
 
-To keep a development phone awake without an SSH session, stop the
-service or set `cheetah.sleep.automatic = false;` in the board config.
 The check command reports the first reason and never requests sleep.
-A manual `systemctl suspend` uses logind directly and does not run the
-watcher's extra checks. The watcher does not authenticate or lock the
-user. Keep the display on or hold an inhibitor for remote access.
+The shade asks logind directly after checking power inputs and panel
+blanking. It honours sleep inhibitors but allows an explicit request
+during SSH. The watcher does not authenticate or lock the user.
 
 ## Platform sleep
 

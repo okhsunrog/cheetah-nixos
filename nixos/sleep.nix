@@ -65,9 +65,9 @@ in {
       ACTION=="add", SUBSYSTEM=="net", DRIVERS=="brcmfmac", ATTRS{vendor}=="0x14e4", ATTRS{device}=="0x4441", TEST=="device/power/wakeup", ATTR{device/power/wakeup}="disabled"
     '';
     environment.systemPackages = [ guard ];
-    systemd.services.cheetah-auto-sleep = {
+    systemd.services.cheetah-auto-sleep = lib.mkIf cfg.automatic {
       description = "Suspend Cheetah on battery after panel blanking";
-      wantedBy = lib.optional cfg.automatic "multi-user.target";
+      wantedBy = [ "multi-user.target" ];
       after = [ "systemd-logind.service" "cheetah-shell.service" ];
       serviceConfig = {
         ExecStart = "${watcher}/bin/cheetah-sleep-watch ${panel} ${toString cfg.delaySeconds} ${guard}/bin/cheetah-sleep";

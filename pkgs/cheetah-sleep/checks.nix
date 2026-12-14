@@ -14,6 +14,10 @@ let
     (lib.splitString "\n" cfg.services.udev.extraRules);
 in {
   cheetah-sleep =
+    assert !system.config.cheetah.sleep.automatic;
+    assert !(system.config.systemd.services ? cheetah-auto-sleep);
+    assert system.config.services.logind.settings.Login.IdleAction == "ignore";
+    assert system.config.services.logind.settings.Login.HandlePowerKey == "ignore";
     assert (settings idle).SuspendState == "freeze";
     assert !(settings idle ? MemorySleepMode);
     assert required idle == null;

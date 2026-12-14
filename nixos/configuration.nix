@@ -19,9 +19,9 @@ in
   # Out-of-tree rebuilds of in-tree drivers being worked on (pkgs/kernel-modules.nix), cross-built.
   boot.extraModulePackages = extraKernelModules;
   boot.initrd.enable = false;
-  # Cheetah owns blanking. The sleep service follows completed panel transitions.
-  cheetah.sleep.automatic = true;
-  # Request GS201 SYS_SLEEP through logind after the battery and panel checks.
+  # A blank panel must not disconnect a development phone between SSH calls.
+  # The shade can still request GS201 SYS_SLEEP explicitly through logind.
+  cheetah.sleep.automatic = false;
   cheetah.sleep.mode = "deep";
   boot.loader.grub.enable = false;
   boot.loader.initScript.enable = false;

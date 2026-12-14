@@ -151,6 +151,7 @@ in
   # Phosh blanks/unblanks on Power (it holds the handle-power-key inhibitor); if it isn't
   # running, a short press must not power the phone off. A long press still does.
   services.logind.settings.Login = {
+    IdleAction = "ignore";
     HandlePowerKey = "ignore";
     HandlePowerKeyLongPress = "poweroff";
   };
