@@ -20,7 +20,7 @@ working Android on slot A. Built on the hardware work of [Omamobile](https://git
 | `pkgs/boot-images.nix` | DTB per soc_id, empty dtbo, header v4 images, AVB footers |
 | `nixos/device.nix` | `cheetah.*` device facts and boot settings; builds the initramfs and boot images from the configuration (`system.build.cheetahBootImages`, flake `.#bootImages`) |
 | `pkgs/firmware.nix` | firmware from the owner's factory image (fixed-output, never in git) + Mali CSF |
-| `nixos/` | the system: hardware policy, boot-success, Phosh, rootfs image |
+| `nixos/` | Board policy, boot success, Cheetah Shell, power management, Phosh fallback and rootfs image |
 
 ## Everyday commands (from ~/cheetah_dev)
 
@@ -29,16 +29,76 @@ working Android on slot A. Built on the hardware work of [Omamobile](https://git
 - `tools/push-boot.sh` -- after kernel/initramfs/DTB changes: write slot B's images, then reboot.
 - `tools/kbuild.sh` -- incremental kernel build in `kernel/out-7.3.8` (worktree `kernel/src-7.3.8`, branch `cheetah-7.3.8`).
 - `ssh cheetah-wifi` / `cheetah.lan` (10.77.77.139, static lease on the router) when off the cable.
+  If the host rejects the system libvirt SSH include, use `ssh -F "$HOME/.ssh/config" cheetah-wifi` with the configured host alias.
 - First install / full reflash from fastboot: `tools/flash-slot-b.sh IMAGES [ROOTFS_SPARSE]`.
+
+## Development phone · 2026-12-14
+
+Generation 103 uses Cheetah Shell and cheetah-powerd. Both binaries come
+from the same shell input. The [board power service](nixos/powerd.nix)
+installs the system bus rules and starts the daemon at graphical.target.
+[Hardware policy](nixos/hardware.nix) registers P9412 on old device trees,
+starts supervised Qi and configures the 75/80% fallback. USB takes priority.
+Settings → Battery persists the charge policy and offers a temporary pause
+or a single charge to 100%. The default profile is balanced on this unit.
+
+The [power profile watcher](nixos/thermal.nix) applies the standard D-Bus
+selection to CPU, GPU and skin limits. The daemon's fake platform backend
+makes all three choices available. The board watcher performs the actual
+writes. All three profiles retain charging and SoC protections. The global
+schedutil interval is 2000 µs, set by cheetah-cpu-boost after the droop
+guard becomes available.
+
+Run these read-only checks on the phone as root or the configured session user.
+
+```sh
+readlink /nix/var/nix/profiles/system
+readlink /run/current-system
+systemctl is-active cheetah-shell cheetah-powerd cheetah-power-profile cheetah-qi cheetah-qi-auto
+powerprofilesctl get
+cat /sys/devices/system/cpu/cpufreq/schedutil/rate_limit_us
+cat /sys/class/power_supply/max77759-charger/device/wcin_state
+busctl --system call org.cheetah.Power1 /org/cheetah/Power1 org.cheetah.Power1 Snapshot
+```
+
+With automatic Qi enabled and no field, expect `waiting`. With a cable, also
+check wired online and battery current. `waiting` alone does not establish
+which input conducts. For policy changes prefer the UI. A direct sysfs
+write can diverge from the saved preferences in /var/lib/cheetah-powerd.
+
+### Kernel, modules and Pocketboot
+
+The [module list](kmods/list.nix) currently updates tcpm, max17042_battery,
+p9412_charger and max77759_charger. After committing kernel changes, run
+`tools/kmods-pack.sh REV` from the workspace root to refresh the generated
+export and flake lock. Check the diff. The module overlay requires matching
+kernel interfaces. A change to a built-in driver or a shared structure can
+require a full kernel rebuild. A live switch does not replace loaded modules.
+For TCPM and gauge updates reboot and compare loaded module build IDs with
+the intended files in /run/current-system/kernel-modules.
+
+[device.nix](nixos/device.nix) publishes the overlaid DTB in the Bootspec
+extension `org.pocketboot.dtb.v1`. The loader already on slot B can still
+use its embedded kernel and DT during normal boot. The installed generation,
+running Image, loaded modules and live device tree must be checked separately.
+The updated Pocketboot passed VM handover and hardware prepare/unload tests.
+Updating the early initramfs and verifying the DTB handover on the phone
+remain separate work. Switching generations does not flash boot partitions.
 
 ## System sleep
 
-The compositor turns the panel off. The watcher then waits for
-`cheetah.sleep.delaySeconds` (30 by default) and checks the panel,
-charging, USB, logins, SSH, inhibitors, media and calls before asking
-logind to suspend. `cheetah-sleep check` reports the first blocker without
-requesting sleep. A connected USB cable and an active SSH session are
-both expected blockers. Touch wake is opt-in via `cheetah.sleep.wakeOnTouch`.
+A short Power press only toggles the display. **Automatic sleep is off**
+on this development phone. With `cheetah.sleep.automatic = false` the
+watcher unit is absent. logind ignores idle and short Power events. Its
+long-press poweroff action is unchanged.
+
+To suspend explicitly, disconnect USB, lift the phone off the pad and tap
+Sleep in the shade. An idle Qi receiver may stay enabled. The shell checks
+the inputs again after panel blanking and uses logind with inhibitors.
+A manual request can interrupt SSH. The optional automatic policy instead
+checks SSH, media, calls and other blockers after the configured delay
+(30 seconds by default). `cheetah-sleep check` only evaluates those guards.
+See the [sleep guide](pkgs/cheetah-sleep/README.md). Touch wake is opt-in.
 
 | `cheetah.sleep.mode` | logind configuration | Board behavior |
 |---|---|---|
@@ -63,8 +123,8 @@ restored rails. A successful PM request alone does not establish MIF
 collapse. Wi-Fi can reconnect after a wake. It cannot wake this port
 from SYS_SLEEP on an incoming network packet.
 
-The host checks cover both policies, a mocked guard and the release
-kernel modules. Run them before replacing a module overlay.
+The host checks cover both sleep modes, a mocked guard and the release
+kernel modules. Run these commands from the flake directory.
 
 ~~~sh
 nix build --no-link .#checks.x86_64-linux.cheetah-sleep .#checks.x86_64-linux.cheetah-sleep-kernel
