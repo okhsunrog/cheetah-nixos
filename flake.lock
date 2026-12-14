@@ -31,11 +31,11 @@
         "vulkan-renderer": "vulkan-renderer"
       },
       "locked": {
-        "lastModified": 1797198579,
-        "narHash": "sha256-Vj1oR+3j1BExHjNVw5RNqz8jCRadoS9YOiM3VLdzEms=",
+        "lastModified": 1797218691,
+        "narHash": "sha256-3z+gNIZqryr8YsJTTTv6ImW+ahx0d/pvACpFIUuhju0=",
         "ref": "refs/heads/main",
-        "rev": "33562454bdc49273f4534a2c049bf25c96c05e60",
-        "revCount": 62,
+        "rev": "78a7da71da6076d0dd9089bd74860455cd2bc3c7",
+        "revCount": 63,
         "type": "git",
         "url": "file:///home/okhsunrog/cheetah_dev/cheetah-shell"
       },
