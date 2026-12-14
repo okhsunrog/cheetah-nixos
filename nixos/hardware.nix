@@ -121,6 +121,33 @@ in
   # USB across unplugs: TCPM (tcpci_maxim) connects the MAX77759's USB2 data switch on every
   # attach; Omamobile's polling usb-rescue workaround is gone (it could race TCPM for 0x93).
   boot.kernelModules = [ "i2c-dev" ];
+  # Older slot-B device trees enable USI15 for the flash LED but omit the
+  # wireless receiver. Do not instantiate it twice with a generation DTB.
+  systemd.services.cheetah-qi = {
+    description = "Register the Cheetah Qi receiver on legacy device trees";
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = { Type = "oneshot"; RemainAfterExit = true; };
+    path = [ pkgs.kmod ];
+    script = ''
+      grep -Fxqz google,gs201-cheetah /sys/firmware/devicetree/base/compatible
+      modprobe p9412_charger
+      for i in $(seq 30); do
+        for bus in /sys/bus/platform/devices/10da0000.i2c/i2c-*; do
+          [ -w "$bus/new_device" ] || continue
+          client="/sys/bus/i2c/devices/''${bus##*i2c-}-003c"
+          if [ ! -e "$client" ]; then
+            echo p9412 0x3c > "$bus/new_device"
+          fi
+          if [ "$client/driver" -ef /sys/bus/i2c/drivers/p9412 ]; then
+            exit 0
+          fi
+        done
+        sleep 1
+      done
+      echo "P9412 did not bind on USI15" >&2
+      exit 1
+    '';
+  };
   # POWER-Z KM003C: an early (71-) rule so uaccess gives the seat's user the device.
   services.udev.packages = [ (pkgs.callPackage ../pkgs/km003c-udev { }) ];
 
