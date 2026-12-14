@@ -141,6 +141,7 @@ in
       inherit (cfg.initramfs) usbProduct rootMode usbRecovery writablePartitions simplefbTrigger;
       pocketboot = if cfg.initramfs.pocketboot then pocketboot else null;
       runningKernel = kernelImage;
+      runningDtb = config.system.build.cheetahDtb;
       kernelParams = config.boot.kernelParams;
     };
 

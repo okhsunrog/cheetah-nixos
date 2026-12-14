@@ -123,10 +123,10 @@
     "linux-cheetah-738": {
       "flake": false,
       "locked": {
-        "lastModified": 1797205127,
-        "narHash": "sha256-lB3tbf+moOiyQ/1WAMhT/h22/nT+UoywKDx1X76o5T0=",
+        "lastModified": 1797237208,
+        "narHash": "sha256-DMpEZo/0BXvc5dnacqd0enlyXIGqTU9xiFKbMGXCYYI=",
         "ref": "cheetah-7.3.8",
-        "rev": "8c270175e7790bc4551c51c52291efbe92102cd5",
+        "rev": "a400a05fa8f1f9ec89dfd463d4032e129b88c676",
         "shallow": true,
         "type": "git",
         "url": "file:///home/okhsunrog/cheetah_dev/upstream/linux-omamobile"
@@ -203,11 +203,11 @@
     "pocketboot": {
       "flake": false,
       "locked": {
-        "lastModified": 1797207500,
-        "narHash": "sha256-aprD/6CUvSgUlPzegxrPEXYiVjoH6zoyYzKQdQj587c=",
+        "lastModified": 1797236743,
+        "narHash": "sha256-cry0nAI3vEdfPFjKKcjRPWwo5E6hga79A6pwSpyXiA8=",
         "ref": "refs/heads/main",
-        "rev": "6f0d880d7828688d57a825e6dce874637cc6b9c6",
-        "revCount": 12,
+        "rev": "c181a3ba5abf4974d534e9b87ece86db223a2f65",
+        "revCount": 13,
         "type": "git",
         "url": "file:///home/okhsunrog/code/rust/pocketboot"
       },

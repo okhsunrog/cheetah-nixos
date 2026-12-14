@@ -4,12 +4,11 @@
 # Called by nixos/device.nix with the cheetah.* settings (the options document them).
 { lib, runCommand, cpio, lz4, omamobile, crossMusl, authorizedKeys
 , compatible, usbProduct, rootMode, usbRecovery, writablePartitions, simplefbTrigger
-  # Boot menu run before the handover (pkgs/pocketboot.nix); the kernel the boot images carry
-  # (/etc/pocketboot/kernel: generations with it boot without kexec) and the kernel parameters
-  # of the generation they were built from (/etc/pocketboot/kernel-params: a kexec swaps them
-  # for the chosen generation's).
+  # Boot image identities for the fast path. Without a DTB marker a
+  # generation declaring its own tree always takes the kexec path.
 , pocketboot ? null
 , runningKernel ? null
+, runningDtb ? null
 , kernelParams ? [ ]
 }:
 
@@ -48,13 +47,14 @@ runCommand "cheetah-initramfs.cpio.lz4" { nativeBuildInputs = [ cpio lz4 ]; } ''
   cp ${helpers}/bin/* $r/usr/local/bin/
   ${lib.optionalString (pocketboot != null) ''
     cp ${lib.getExe pocketboot} $r/usr/local/bin/pocketboot
-    # kexec_file_load always inherits the running DTB on arm64. Explicit
+    # kexec_file_load always inherits the running DTB on arm64. Requested
     # generation DTBs use the classic Image loader before switch_root.
     cp ${st.kexec-tools}/bin/kexec $r/usr/local/bin/kexec
   ''}
   ${lib.optionalString (runningKernel != null) ''
     mkdir -p $r/etc/pocketboot
     echo ${runningKernel} > $r/etc/pocketboot/kernel
+    ${lib.optionalString (runningDtb != null) "echo ${runningDtb} > $r/etc/pocketboot/dtb"}
     printf '%s\n' ${lib.escapeShellArgs kernelParams} > $r/etc/pocketboot/kernel-params
   ''}
   install -m755 ${../initramfs/init} $r/init

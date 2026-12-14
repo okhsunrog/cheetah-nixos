@@ -101,7 +101,14 @@
       # Boot images are built from the system (nixos/device.nix, cheetah.boot.*): its kernel,
       # its boot.kernelParams, an initramfs that knows both.
       bootImages738 = nixosSystem.config.system.build.cheetahBootImages;
-      bootImagesDev = bootImages738.override { kernel = kernelDev; };
+      bootImagesDev = bootImages738.override {
+        kernel = kernelDev;
+        # A development pair must never advertise the release image identity.
+        initramfs = nixosSystem.config.system.build.cheetahInitramfs.override {
+          runningKernel = "${kernelDev}/Image";
+          runningDtb = null;
+        };
+      };
     in {
       packages.${build} = {
         initramfs = nixosSystem.config.system.build.cheetahInitramfs;
