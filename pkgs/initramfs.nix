@@ -48,6 +48,9 @@ runCommand "cheetah-initramfs.cpio.lz4" { nativeBuildInputs = [ cpio lz4 ]; } ''
   cp ${helpers}/bin/* $r/usr/local/bin/
   ${lib.optionalString (pocketboot != null) ''
     cp ${lib.getExe pocketboot} $r/usr/local/bin/pocketboot
+    # kexec_file_load always inherits the running DTB on arm64. Explicit
+    # generation DTBs use the classic Image loader before switch_root.
+    cp ${st.kexec-tools}/bin/kexec $r/usr/local/bin/kexec
   ''}
   ${lib.optionalString (runningKernel != null) ''
     mkdir -p $r/etc/pocketboot

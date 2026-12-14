@@ -22,8 +22,9 @@ let
     base64 -d ${avbTestKeyB64} > $out
     echo "6a224754880a57ab9cbd308267cd157d94cf05a1c8cb851aec4090e045d24121  $out" | sha256sum -c --quiet
   '';
-  ovDir = "${omamobile}/device/cheetah/overlays";
-  ourOvDir = ../overlays;
+  boardDtb = import ./cheetah-dtb.nix {
+    inherit lib runCommand dtc kernel omamobile dtbEdits dtbOverlays;
+  };
 in
 runCommand "cheetah-boot-images-${kernel.modDirVersion}" {
   nativeBuildInputs = [ dtc lz4 cpio android-tools python3 openssl ];
@@ -31,22 +32,8 @@ runCommand "cheetah-boot-images-${kernel.modDirVersion}" {
 } ''
   set -euo pipefail
   mkdir -p $out work
-  dtb=${kernel}/dtbs/exynos/google/gs201-cheetah.dtb
-  [ -f $dtb ]
-
-  # Bring-up overlays, in order.
-  cp $dtb work/base.dtb; chmod u+w work/base.dtb
-  ${lib.optionalString (dtbOverlays != [ ]) ''
-    ovs=""
-    for ov in ${lib.escapeShellArgs dtbOverlays}; do
-      src=${ourOvDir}/$ov.dtso; [ -f $src ] || src=${ovDir}/$ov.dtso
-      dtc -q -@ -I dts -O dtb -o work/$ov.dtbo $src
-      ovs="$ovs work/$ov.dtbo"
-    done
-    fdtoverlay -i work/base.dtb -o work/overlaid.dtb $ovs
-    mv work/overlaid.dtb work/base.dtb
-  ''}
-  ${lib.concatMapStrings (c: c + "\n") dtbEdits}
+  cp ${boardDtb} work/base.dtb
+  chmod u+w work/base.dtb
   # Our command line in /chosen/bootargs (ABL appends its own after it).
   fdtput -t s work/base.dtb /chosen bootargs ${lib.escapeShellArg bootargs}
   [ "$(fdtget work/base.dtb /chosen bootargs)" = ${lib.escapeShellArg bootargs} ]

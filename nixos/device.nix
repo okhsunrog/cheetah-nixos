@@ -126,6 +126,14 @@ in
     # pocketboot list / boot-next / menu-next-boot / kexec on the running system.
     environment.systemPackages = lib.optional (cfg.initramfs.pocketboot && pocketboot != null) pocketboot;
 
+    system.build.cheetahDtb = buildPkgs.callPackage ../pkgs/cheetah-dtb.nix {
+      inherit kernel omamobile;
+      inherit (cfg.boot) dtbEdits dtbOverlays;
+    };
+    boot.bootspec.extensions."org.pocketboot.dtb.v1" = lib.mkIf cfg.initramfs.pocketboot {
+      path = toString config.system.build.cheetahDtb;
+    };
+
     system.build.cheetahInitramfs = buildPkgs.callPackage ../pkgs/initramfs.nix {
       inherit omamobile crossMusl;
       authorizedKeys = ../keys/authorized_keys;
