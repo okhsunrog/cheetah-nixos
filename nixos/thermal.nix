@@ -87,7 +87,9 @@ in
 
   systemd.services.cheetah-power-profile = {
     description = "Apply the power profile (performance, balanced, power-saver) to the phone";
-    wantedBy = [ "multi-user.target" ];
+    # power-profiles-daemon starts after multi-user.target. Pulling this
+    # watcher into that same target makes systemd drop its start job.
+    wantedBy = [ "graphical.target" ];
     after = [ "power-profiles-daemon.service" ];
     wants = [ "power-profiles-daemon.service" ];
     serviceConfig = {
