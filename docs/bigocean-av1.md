@@ -168,10 +168,33 @@ but display and radios):
 | 1080p60 | 126 at 222 MHz, 149 at 400, 220 at 620 | 641 |
 | 2160p60 | 463 at 400 MHz, 484 at 620 | 2617 |
 
-The power domain stays on all the time, because gs201 has no domain nodes yet; stock turns it off.
+### Power domain
+
+The bootloader leaves BLK_BO on and nothing uses it, so it costs power after every boot. VDD_INT with
+the phone otherwise idle, BO at its lowest rate, windows of 8 to 9 s:
+
+| State | mW |
+|---|---|
+| After boot or a power cycle, decoder never started | 67 to 69 |
+| After the first decoded frame | 38 |
+| Domain off | 30 to 32 |
+
+The first job probably enables the clock gating inside the block; which register does it is not known.
+
+A test module switched the domain with the vendor's sequence. Off takes 0.30 ms, on 0.25 ms, and the
+decoder gave the same frames after 20 cycles.
+
+1. Off: save 16 registers of CMU_BO (0x1ca00000: 1800, 0600, 3014 to 3044, 0800) and 104, 108 of
+   SYSREG_BO (0x1ca20000), SMC 0x82000410 (0, 0x1ca10204, 2), clear bit 24 of CMU 0800, write 0 to PMU 2880,
+   wait for 2884.
+2. On: write 1 to PMU 2880, wait, SMC 0x82000410 (1, 0x1ca10204, 2), restore the registers, write 0 to
+   S2MPU_BO CTRL0 (0x1ca60000).
+
+The last step matters: the S2MPU comes up as 1, blocking all DMA. Three CMU registers lose their value.
+The System MMU has to be set up again, which its driver does on runtime resume.
 
 ## Open
 
-- Turning the power domain off, system sleep with the driver loaded.
+- The power domain in the kernel (genpd, CMU_BO, S2MPU), system sleep with the driver loaded.
 - Showing the frames without a copy, checking AFBC output on the GPU.
 - FFmpeg package, Firefox, Chromium.
