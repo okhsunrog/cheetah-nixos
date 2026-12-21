@@ -27,12 +27,12 @@
     cheetah-shell.url = "git+file:///home/okhsunrog/cheetah_dev/cheetah-shell";
     # The KM003C meter app (pkgs/km003c-slint.nix).
     km003c-rs = {
-      url = "git+file:///home/okhsunrog/code/rust/km003c-rs";
+      url = "github:okhsunrog/km003c-rs";
       flake = false;
     };
     # The owner's VPN client (CLI service + Tauri GUI); its packages are built with our pkgs.
     floppa-vpn = {
-      url = "git+file:///home/okhsunrog/code/floppa-vpn";
+      url = "github:okhsunrog/floppa-vpn";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };

@@ -91,33 +91,33 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1796588094,
-        "narHash": "sha256-XctH3zhBDz+3m7HBXjBesdKovi0+uz/+pibxR4fcSdc=",
-        "ref": "refs/heads/main",
-        "rev": "7f1c4076279de2ef6a6dd1e5f2e8afc5e6e0abba",
-        "revCount": 817,
-        "type": "git",
-        "url": "file:///home/okhsunrog/code/floppa-vpn"
+        "lastModified": 1797827518,
+        "narHash": "sha256-NevEtN8GRMrzUqqQULoRqt8z+6V0j8P9BrSQbG9NVmw=",
+        "owner": "okhsunrog",
+        "repo": "floppa-vpn",
+        "rev": "ce2e34f79a1995771151a37fa50b7fe61bd5419c",
+        "type": "github"
       },
       "original": {
-        "type": "git",
-        "url": "file:///home/okhsunrog/code/floppa-vpn"
+        "owner": "okhsunrog",
+        "repo": "floppa-vpn",
+        "type": "github"
       }
     },
     "km003c-rs": {
       "flake": false,
       "locked": {
-        "lastModified": 1797012607,
-        "narHash": "sha256-XVNV6YfAXX2rDdW5y3YzRPMvWW5UzuaO7oookWE0sHA=",
-        "ref": "refs/heads/main",
-        "rev": "d4bd9b6ba5a68954ec88776afa88d5d34670d1e9",
-        "revCount": 488,
-        "type": "git",
-        "url": "file:///home/okhsunrog/code/rust/km003c-rs"
+        "lastModified": 1797829355,
+        "narHash": "sha256-BD2QNXpNxAcP9f8f66NtSgy+/e4PeV+T8XwLLIbStgk=",
+        "owner": "okhsunrog",
+        "repo": "km003c-rs",
+        "rev": "63d8903ff4569cbce1e7f8a6ac8cc36ac558eb0e",
+        "type": "github"
       },
       "original": {
-        "type": "git",
-        "url": "file:///home/okhsunrog/code/rust/km003c-rs"
+        "owner": "okhsunrog",
+        "repo": "km003c-rs",
+        "type": "github"
       }
     },
     "linux-cheetah-74": {
