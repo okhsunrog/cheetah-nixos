@@ -42,10 +42,74 @@ interrupt at that read. IRQ numbers below are for this boot.
   The separate -11 comes from `gs201_finish()` when the SoC counter has
   not advanced. The coordinator's 0x701 marker precedes PSCI.
 
-The next measurement should capture the callback and caller at
-`irq_work_raise()` on the last online CPU during suspend, and the raw
-return in `psci_system_suspend()`. Use a bounded memory buffer and defer
-printing until resume. Clearing SGI 5 could strand queued work.
+## Tracking the deferred work on CPU0
+
+A follow-up on the same Pixel identified a source of SGI 5. The
+[53 additional attempts](gs201-irq-work.csv) used temporary Pocketboot
+entries with generation 105's init, DTB and modules. Each image was
+identified by matching its linked GNU build ID against /sys/kernel/notes.
+The laptop's USB 3 root hub was held active during each batch to isolate
+suspend entry from the separate USB issue. The production kernel pin
+remained unchanged.
+
+| Image | Build ID | Successful deep sleeps |
+|---|---|---|
+| trace | `9706e9496b8e4879241fdf6f384919d83c483e30` | 15/17 |
+| rcu-trace | `1d2271878e3049b303b117517c37cb00a4fc8781` | 16/16 |
+| rcu | `f1f4449dff0baa94e28e2abd8edbb968f2fffd6b` | 20/20 |
+
+The short batches used a six-second RTC alarm, a direct write of
+`mem` and three seconds awake between attempts. Both baseline batches
+failed on the second attempt. The other baseline tests, six logind
+requests and seven direct rtcwake requests with longer gaps, all passed.
+The two patched images passed 12 and 16 short cycles respectively and
+four logind cycles each. The final boot recorded 20 SoC and 20 MIF
+transitions, zero early wakes and zero failed suspends. This is a
+single-device test, not general RCU stress coverage.
+
+### The two failures
+
+The diagnostic build kept a 64-entry CPU0 buffer. It recorded local
+irq_work raises, their callers, execution of the callbacks and the raw
+PSCI return. It printed after restoring interrupts. In the CSV, HPPIR
+samples are taken after disabling local IRQs, immediately before the
+platform enter callback and immediately after it. A blank PSCI return
+on success means execution continued through cpu_resume. The clean
+image has no instrumentation.
+
+Both failures had the same final enqueue stack, in call order.
+
+```text
+freeze_secondary_cpus
+  _cpu_down
+    percpu_up_write
+      rcu_sync_exit
+        call_rcu
+          __call_rcu_common
+            irq_work_queue
+              __irq_work_queue_local  (rcu_defer_drain)
+```
+
+Both showed HPPIR 5/5/5. The last callback ran only after the platform
+returned. The raw PSCI return was **0**. ARM64 converted that direct
+return to -95 because the CPU had not resumed through cpu_resume. The
+GS201 coordinator independently reported -11 and unchanged firmware
+counters. The firmware did not report PSCI NOT_SUPPORTED in either case.
+
+### Candidate change
+
+Linux 7.4's `should_rcu_defer()` defers callbacks queued with interrupts
+disabled. Releasing the CPU hotplug percpu rwsem called
+`rcu_sync_call()` under `spin_lock_irq()`. The last CPU could reach
+suspend before the resulting IPI ran. In the candidate kernel
+(`gs201-rcu-sync`, `f1a09b0db`), the last writer still changes GP_PASSED
+to GP_EXIT under the lock. Only that writer enqueues the callback after
+`spin_unlock_irq()`. An intervening last exit can request GP_REPLAY.
+The patch neither clears an interrupt nor shortens the grace period.
+
+The baseline trace recorded 32 hotplug-phase raises of rcu_defer_drain.
+The patched trace recorded zero. Two patched cycles queued work on
+resume, after the platform returned. Neither interfered with entry.
 
 ## USB after resume
 
