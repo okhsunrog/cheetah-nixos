@@ -1,0 +1,19 @@
+# This directory is also the working area for one phone: backups with its
+# IMEI, vendor images, third-party clones, build outputs and logs live here.
+# Nothing is tracked unless it is listed below.
+/*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/nix/
+!/tools/
+!/docs/
+!/notes/
+!/cheetah-color/
+!/android/
+
+# Per-phone and generated files inside the tracked directories
+/tools/.serial
+__pycache__/
+/android/*.zip
+/cheetah-color/target/
