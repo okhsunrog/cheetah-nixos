@@ -17,7 +17,7 @@ from pathlib import Path
 tools = Path(__file__).resolve().parent
 checks = runpy.run_path(str(tools / "check-gs201-regulators.py"))
 g = runpy.run_path(str(tools / "gs201-power-inventory.py"))
-kernel = tools.parent / "kernel/src-7.3.8"
+kernel = tools.parent / "kernel/src-7.4"
 
 
 class Inventory(unittest.TestCase):

@@ -1,5 +1,5 @@
 # Our kernel: Omamobile's gs201 work rebased onto stable Linux with our commits (branch
-# cheetah-7.3.8 of ../upstream/linux-omamobile), cross-built for aarch64.
+# cheetah-7.4 of ../upstream/linux-omamobile), cross-built for aarch64.
 # Config: arm64 defconfig + Omamobile's fragment + ours, as their bin/omamobile kernel does.
 { lib, stdenv, buildPackages, linuxManualConfig, src, omamobile, version
   # Patches on top of the source, if a branch doesn't carry them (git format-patch files).

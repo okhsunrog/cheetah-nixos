@@ -2,12 +2,12 @@
 # Export the directories of the modules in nix/kmods/list.nix from a kernel branch commit into
 # kernel/kmods-src, and lock the flake's linux-cheetah-mods input to it (a path: input of a few
 # MB instead of the whole kernel tree, which takes minutes to copy into the store).
-# Usage: tools/kmods-pack.sh [REV]   (default: the cheetah-7.3.8 branch head; must be committed)
+# Usage: tools/kmods-pack.sh [REV]   (default: the cheetah-7.4 branch head; must be committed)
 # Then: PHONE=root@10.77.77.139 tools/deploy.sh switch
 set -euo pipefail
 D=$(cd "$(dirname "$0")/.." && pwd)
 REPO=$D/upstream/linux-omamobile
-REV=$(git -C "$REPO" rev-parse "${1:-cheetah-7.3.8}")
+REV=$(git -C "$REPO" rev-parse "${1:-cheetah-7.4}")
 OUT=$D/kernel/kmods-src
 mapfile -t dirs < <(nix eval --json --file "$D/nix/kmods/list.nix" | jq -r '.[].dir' | sort -u)
 rm -rf "$OUT"; mkdir -p "$OUT"

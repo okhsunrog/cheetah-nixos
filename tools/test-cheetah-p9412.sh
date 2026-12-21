@@ -8,7 +8,7 @@ Q=$(mktemp -d "$TMPDIR/receiver-test.XXXXXXXX")
 trap 'rm -f "$Q/rx-ramp.c" "$Q/rx-ramp"; rmdir "$Q"' EXIT
 cd "$(dirname "$0")/.."
 ulimit -c 0
-f=kernel/src-7.3.8/drivers/power/supply/p9412_charger.c
+f=kernel/src-7.4/drivers/power/supply/p9412_charger.c
 {
 cat <<'END'
 #include <stdio.h>

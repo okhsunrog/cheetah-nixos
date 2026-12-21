@@ -1,6 +1,6 @@
 # NixOS on Pixel 7 Pro (cheetah)
 
-Mainline Linux (Omamobile's kernel rebased onto stable v7.3.8) and NixOS on the Pixel 7 Pro, next to a
+Mainline Linux (Omamobile's kernel rebased onto v7.4) and NixOS on the Pixel 7 Pro, next to a
 working Android on slot A. Built on the hardware work of [Omamobile](https://github.com/derekross/omamobile)
 (MIT; kernel patches GPL-2.0): kernel, device tree, initramfs init, firmware extraction, driver policy.
 
@@ -15,42 +15,37 @@ working Android on slot A. Built on the hardware work of [Omamobile](https://git
 
 | | |
 |---|---|
-| `pkgs/kernel.nix` | cross-built (GCC). Branch `cheetah-7.3.8` of `../upstream/linux-omamobile` (Omamobile's 905 commits rebased onto v7.3.8 + ours; after committing there, `nix flake update linux-cheetah-738`). |
+| `pkgs/kernel.nix` | cross-built (GCC). Branch `cheetah-7.4` of `../upstream/linux-omamobile` (after committing there, run `nix flake update linux-cheetah-74`). |
 | `initramfs/init`, `pkgs/initramfs.nix` | storage guard (only `*_b` and `linux` writable), USB NCM + ACM rescue, handover to NixOS |
 | `pkgs/boot-images.nix` | DTB per soc_id, empty dtbo, header v4 images, AVB footers |
 | `nixos/device.nix` | `cheetah.*` device facts and boot settings; builds the initramfs and boot images from the configuration (`system.build.cheetahBootImages`, flake `.#bootImages`) |
 | `pkgs/firmware.nix` | firmware from the owner's factory image (fixed-output, never in git) + Mali CSF |
 | `nixos/` | Board policy, boot success, Cheetah Shell, power management, Phosh fallback and rootfs image |
 
-## Linux 7.4 trial
+## Linux 7.4
 
-The default `cheetah` system and development images still use 7.3.8.
-`cheetah-74` selects the `cheetah-7.4` branch of the same local kernel repository.
-The kernel, DTB and modules come from one revision. The 7.3.8 `updates/` export
-is excluded even when `kmods/list.nix` is populated.
+The default `cheetah` system, boot images, kernel development shell and
+module builds use the same pinned kernel. The release string is
+`7.4.0-cheetah`. Keep `kmods/list.nix` empty until a newer driver is
+needed, then export it from `cheetah-7.4` with `tools/kmods-pack.sh`.
 
-From `nix/`, after committing any further changes on that branch, update
-only `linux-cheetah-74` with `nix flake update linux-cheetah-74`.
-To build the pinned version and run its checks locally, use
+From `nix/`, build the kernel and the overlaid DTB and run the checks with
 
 ```sh
 nix build --no-link --max-jobs 1 --cores 8 --print-out-paths \
-  '.#"kernel-7.4"^*' '.#"bootImages-7.4"' \
-  .#checks.x86_64-linux.cheetah-sleep-74 \
-  .#checks.x86_64-linux.cheetah-sleep-kernel-74
+  '.#kernel^*' .#nixosConfigurations.cheetah.config.system.build.cheetahDtb \
+  .#checks.x86_64-linux.cheetah-sleep \
+  .#checks.x86_64-linux.cheetah-sleep-kernel
 ```
 
-For a first hardware test, keep the current boot images and default generation.
-Record the known working generation, stage a separate generation for
-`nixosConfigurations.cheetah-74`, and select it once with Pocketboot.
-Verify `uname -r` reports `7.4.0-cheetah` and check the running build ID.
-Compare display refresh and DPMS, Wi-Fi reconnect, suspend and wake, USB data,
-PD negotiation, Qi handover and idle draw under the same conditions on both kernels.
+Generation 104 retains the previous kernel, modules and DTB. Keep that
+generation for rollback. To select it once, run
+`pocketboot boot-next --generation 104` on the phone and reboot normally.
 
-### Pixel 7 Pro trial on 2026-12-21
+### Pixel 7 Pro validation on 2026-12-21
 
-Pocketboot selected a separate toplevel once with generation 104's userspace
-inputs. Generation 104 remained the default. The running GNU build ID
+Pocketboot first selected a separate toplevel with generation 104's userspace
+inputs. The same system then booted normally as generation 105. The running GNU build ID
 `ad765584ad8a0c14426b130fcee3045fdf762a1d` matched the kernel built from
 `42f47054e7`. The initial 7.4 boot had no USB data link. Linux 7.4 uses
 `n_phy_cfg` both to register PHYs and to validate DT indices. The GS201
@@ -69,22 +64,35 @@ session and USB returned at 480 Mbit/s without a cable change.
 
 One minute with the panel asleep, USB at 10 Gbit/s and Wi-Fi connected
 gave 623 mW on 7.3.8 and 644 mW on 7.4 across 24 ODPM channels. These
-single windows measure rail sums. Battery draw, deep sleep, Qi handover
-and repeated RTC wake reliability still need separate tests.
+single windows measure rail sums. Battery draw and Qi handover still
+need separate tests.
+
+Four explicit deep sleep attempts used a dark panel, Wi-Fi, a temporary
+charge hold at 5 V and RTC alarms. The 12, 15 and 20 second trials passed
+`tools/check-gs201-resume.sh` in the same boot. SoC and MIF counts each
+advanced from 0 to 3. All four rails were restored, UFS direct reads
+matched and UFS and PCIe error counts stayed at zero.
+
+The second attempt (30 seconds) returned immediately. Linux recorded
+`-95`, the coordinator recorded `-11` at `0x701` and neither firmware
+counter advanced. The later RTC interrupt occurred while awake. USB
+fell to 480 Mbit/s after the first wake and stayed there until a DWC3
+driver rebind over Wi-Fi. The last wake retained 10 Gbit/s. Leave
+`s2idle` as the default pending more deep sleep and link recovery tests.
 
 ## Everyday commands (from ~/cheetah_dev)
 
 - `ssh cheetah` (NixOS) / `ssh cheetah-rescue` (initramfs rescue shell); serial console on `/dev/ttyACM0`.
 - `tools/deploy.sh` -- rebuild and switch the NixOS system on the phone (builds on the phone).
 - `tools/push-boot.sh` -- refresh the first-stage images only when changing the early loader or recovery environment. Check the image set before writing.
-- `tools/kbuild.sh` -- incremental kernel build in `kernel/out-7.3.8` (worktree `kernel/src-7.3.8`, branch `cheetah-7.3.8`).
+- `tools/kbuild.sh` -- incremental kernel build in `kernel/out-7.4` (worktree `kernel/src-7.4`, branch `cheetah-7.4`).
 - `ssh cheetah-wifi` / `cheetah.lan` (10.77.77.139, static lease on the router) when off the cable.
   If the host rejects the system libvirt SSH include, use `ssh -F "$HOME/.ssh/config" cheetah-wifi` with the configured host alias.
 - First install / full reflash from fastboot: `tools/flash-slot-b.sh IMAGES [ROOTFS_SPARSE]`.
 
-## Development phone · 2026-12-14
+## Development phone · 2026-12-21
 
-Generation 104 on slot B uses Cheetah Shell and cheetah-powerd. Both binaries come
+Generation 105 on slot B uses Cheetah Shell and cheetah-powerd. Both binaries come
 from the same shell input. The [board power service](nixos/powerd.nix)
 installs the system bus rules and starts the daemon at graphical.target.
 [Hardware policy](nixos/hardware.nix) registers P9412 on old device trees,
@@ -146,7 +154,7 @@ the fast path unsafe. Use matching images when replacing the whole first stage.
 
 For a new generation use `tools/deploy.sh boot` and reboot. A generation
 kernel or DTB update does not require writing either boot partition.
-For a one-shot rollback use `pocketboot boot-next --generation 89` and a
+For a one-shot rollback use `pocketboot boot-next --generation 104` and a
 normal reboot. Avoid a late kexec from the running desktop. Hold Volume Up
 during startup to open the menu. Rescue is below the generation list.
 If a jump fails before the second Pocketboot starts, the next cold boot
@@ -169,7 +177,7 @@ The boot argument is present only after kexec. Generation 89 on the
 original slot kernel exercises direct handover and lacks these new DT nodes.
 It boots the shell and USB, with a known ordering cycle between the old
 power profile service, power-profiles-daemon and multi-user.target.
-Systemd reports degraded in 89. Generation 104 boots with no cycle.
+Systemd reports degraded in 89. Generations 104 and 105 boot with no cycle.
 
 ## System sleep
 

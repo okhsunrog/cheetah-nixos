@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the flake's boot images and write them to slot B on the running phone (no reboot).
-# Usage: [BOOT_ATTR=bootImages-7.3.8 KERNEL_ATTR=kernel-7.3.8] tools/push-boot.sh [image ...]
+# Usage: [BOOT_ATTR=bootImages KERNEL_ATTR=kernel] tools/push-boot.sh [image ...]
 # Also copies the kernel into the phone's store, so tools/deploy.sh finds it there
 # (NO_KERNEL_COPY=1 skips that; NIX_FLAGS adds flags to the image build, see push-dev.sh).
 # Writes only *_b partitions, found by PARTNAME in sysfs (no /dev/disk/by-partlabel for sda:

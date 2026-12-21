@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Incremental kernel build in kernel/out with the flake's cross toolchain and .config.
+# Incremental kernel build in kernel/out-7.4 with the flake's cross toolchain and .config.
 # Usage: tools/kbuild.sh [make targets...]   (default: Image dtbs modules)
 set -euo pipefail
 D=$(cd "$(dirname "$0")/.." && pwd)
-SRC=${SRC:-$D/kernel/src-7.3.8} OUT=${OUT:-$D/kernel/out-7.3.8}
+SRC=${SRC:-$D/kernel/src-7.4} OUT=${OUT:-$D/kernel/out-7.4}
 mkdir -p "$OUT" "$D/logs"
 targets=${*:-Image dtbs modules}
 nix develop "$D/nix#kernel" -c bash -euo pipefail -c '

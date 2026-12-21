@@ -8,7 +8,7 @@ export TMPDIR=${TMPDIR:-"$HOME/tmp_zfs/codex_tmp/cheetah-qi"}
 mkdir -p "$TMPDIR"
 B=$(mktemp -d "$TMPDIR/wcin-test.XXXXXXXX")
 trap 'rm -f "$B/wcin-test-host.c" "$B/wcin-test-host"; rmdir "$B"' EXIT
-cd "${1:-$(dirname "$0")/../kernel/src-7.3.8}"
+cd "${1:-$(dirname "$0")/../kernel/src-7.4}"
 S=drivers/power/supply
 f=$S/max77759_charger.c
 {

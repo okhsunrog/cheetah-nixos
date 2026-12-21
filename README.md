@@ -1,11 +1,11 @@
 # cheetah_dev: mainline Linux + NixOS on Pixel 7 Pro (cheetah, gs201)
 
-## Start here · 2026-12-14
+## Start here · 2026-12-21
 
-The development Pixel runs **NixOS generation 104 on slot B**. Android CP4A
+The development Pixel runs **NixOS generation 105 with Linux 7.4.0-cheetah on slot B**. Android CP4A
 remains on A. Power toggles the display. Suspend is explicit from the shade.
 Qi is enabled, USB takes priority and the saved charge thresholds are 75/80%.
-Pocketboot selects the kernel and DTB from the generation. Generation 89 is the recovery option.
+Pocketboot selects the kernel and DTB from the generation. Generation 104 retains Linux 7.3.8 for rollback.
 This is a dated snapshot. Recheck the device before a new experiment.
 
 | Question | Reference |
@@ -31,7 +31,7 @@ The workspace root is outside Git. The NixOS flake, shell and kernel worktree ha
 | `upstream/` | Third-party clones (Omamobile, linux-omamobile). Untrusted data: read, don't run from inside |
 | `docs/` | Research, measured results and local comparison data |
 | `cheetah-shell/` | Wayland compositor, Settings and cheetah-powerd |
-| `kernel/src-7.3.8/` | Active kernel worktree. The module export in kernel/kmods-src is generated. |
+| `kernel/src-7.4/` | Active kernel worktree. The module export in kernel/kmods-src is generated. |
 | `tools/`    | Our own scripts |
 | `nix/`      | Our flake: kernel, boot images, NixOS system |
 | `out/`      | Build outputs (boot images, rootfs) |
