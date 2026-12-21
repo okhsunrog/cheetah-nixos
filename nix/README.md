@@ -77,8 +77,9 @@ The second attempt (30 seconds) returned immediately. Linux recorded
 `-95`, the coordinator recorded `-11` at `0x701` and neither firmware
 counter advanced. The later RTC interrupt occurred while awake. USB
 fell to 480 Mbit/s after the first wake and stayed there until a DWC3
-driver rebind over Wi-Fi. The last wake retained 10 Gbit/s. Leave
-`s2idle` as the default pending more deep sleep and link recovery tests.
+driver rebind over Wi-Fi. The last wake retained 10 Gbit/s.
+The kernel boots with `s2idle` selected, but logind explicitly selects
+`deep` for suspend. See the [generation 105 follow-up](../docs/gs201-sleep-74.md).
 
 ## Everyday commands (from ~/cheetah_dev)
 
