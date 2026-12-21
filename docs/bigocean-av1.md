@@ -127,7 +127,51 @@ registers, tables, descriptor, stream and the set of addresses of each frame. Us
 on the phone: the first attempt reset the SoC. Two errors were fixed after it, 0x374[0] being 0 and
 the stream address pointing at the frame header; which of them caused the reset was not tested.
 
+## V4L2 driver
+
+Kernel branch `bigocean`: `drivers/media/platform/google/bigocean`, a V4L2 stateless decoder. The register
+interface for the Rust tools (`decode`, `replay`) is only in the first commit of the branch.
+
+| Client | Streams like libaom | The rest |
+|---|---|---|
+| GStreamer 1.28.9, `v4l2slav1dec` | 126 of 132 | Frame size changes without a key frame, or a render size larger than the frame (GStreamer reads past the buffer) |
+| FFmpeg 9.0.2, V4L2 request patches from LibreELEC | 121 of 132 | The same, and monochrome, for which FFmpeg offers no hardware decoder |
+
+FFmpeg needs `nix/patches/ffmpeg-v4l2/0004-*`: it moves the tiles of earlier tile groups, and gives
+`mi_col_starts` in superblocks. The nix package does not have the request patches yet.
+
+`bigocean-av1/kernel/dump-jobs.patch` makes the driver keep the registers and tables of each job, with a
+dry run mode; `mockcheck -k` compares them with the Rust decoder's. Do that before running a changed
+register setup on the phone.
+
+## Clocks and power (2026-12-22)
+
+The decoder runs from the ACPM domain BO (95, 222, 310, 400, 465, 533 and 620 MHz) and appears to be
+supplied by VDD_INT: that is the rail whose power follows its clock.
+Stock picks 95 MHz for 1080p30, 222 for 1080p60, 400 for 2160p30 and 620 for 2160p60. The driver does
+not know the frame rate, so it takes the 60 Hz values by frame size, and drops the clocks 100 ms after
+the last frame. The memory interface needs a floor: at its lowest rate, 421 MHz, 2160p only reaches 48
+frames per second.
+
+FFmpeg without display, 10 bits, frames per second:
+
+| | BO 95 | 222 | 400 | 620 |
+|---|---|---|---|---|
+| 1080p, MIF 421 | 70 | 136 | 158 | 176 |
+| 2160p, MIF 1014 | | | 70 | 97 |
+
+Decoding at 60 frames per second without showing the frames, ODPM over 7 s, mW above idle (all rails
+but display and radios):
+
+| | Hardware | dav1d |
+|---|---|---|
+| 1080p60 | 126 at 222 MHz, 149 at 400, 220 at 620 | 641 |
+| 2160p60 | 463 at 400 MHz, 484 at 620 | 2617 |
+
+The power domain stays on all the time, because gs201 has no domain nodes yet; stock turns it off.
+
 ## Open
 
-- A V4L2 stateless driver.
-- System sleep, power domain, checking AFBC frames on the GPU.
+- Turning the power domain off, system sleep with the driver loaded.
+- Showing the frames without a copy, checking AFBC output on the GPU.
+- FFmpeg package, Firefox, Chromium.

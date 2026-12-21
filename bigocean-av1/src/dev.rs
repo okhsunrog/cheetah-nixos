@@ -67,6 +67,17 @@ impl Device {
         Ok(Device(Kind::Mock(Box::new(RefCell::new(Mock::new(dir)?)))))
     }
 
+    /// Compare with the jobs the kernel driver's debug build dumped: registers, then its tables.
+    pub fn mock_dump(jobs: Vec<u8>) -> Self {
+        let m = Mock { dir: PathBuf::new(), log: vec![], pos: 0, frame: 0, stock: BTreeMap::new(), ours: BTreeMap::new(), next: 0x1000_0000, problems: vec![], jobs: Some(jobs) };
+        Device(Kind::Mock(Box::new(RefCell::new(m))))
+    }
+
+    /// Jobs taken from the dump or capture so far.
+    pub fn jobs(&self) -> usize {
+        match &self.0 { Kind::Mock(m) => m.borrow().frame, _ => 0 }
+    }
+
     /// Differences found by the mock.
     pub fn problems(&self) -> Vec<String> {
         match &self.0 { Kind::Mock(m) => m.borrow().problems.clone(), _ => vec![] }
@@ -98,10 +109,11 @@ impl Device {
     }
 
     /// Run one frame. The registers are read back in any case; the error is the driver's.
-    pub fn run(&self, r: &mut Regs) -> Result<(), Error> {
+    /// `unused` are the bits without effect, for the mock.
+    pub fn run(&self, r: &mut Regs, unused: &Regs) -> Result<(), Error> {
         let dev = match &self.0 {
             Kind::Real { dev, .. } => dev,
-            Kind::Mock(m) => return m.borrow_mut().run(r).map_err(Error::other),
+            Kind::Mock(m) => return m.borrow_mut().run(r, unused).map_err(Error::other),
         };
         let mut a = IocRegs { regs: r.0.as_mut_ptr() as u64, size: SIZE as u32, pad: 0 };
         ioctl(dev.as_raw_fd(), iowr(b'B', 0, 16), &mut a)
@@ -147,12 +159,16 @@ struct Mock {
     ours: BTreeMap<u32, (usize, usize)>,
     next: u32,
     problems: Vec<String>,
+    jobs: Option<Vec<u8>>,
 }
+
+/// Size of the kernel driver's tables in a dump
+const JOB_TABLES: usize = 0xa000;
 
 impl Mock {
     fn new(dir: &Path) -> Result<Self> {
         let log = std::fs::read_to_string(dir.join("log.jsonl"))?.lines().map(serde_json::from_str).collect::<Result<_, _>>()?;
-        Ok(Mock { dir: dir.into(), log, pos: 0, frame: 0, stock: BTreeMap::new(), ours: BTreeMap::new(), next: 0x1000_0000, problems: vec![] })
+        Ok(Mock { dir: dir.into(), log, pos: 0, frame: 0, stock: BTreeMap::new(), ours: BTreeMap::new(), next: 0x1000_0000, problems: vec![], jobs: None })
     }
 
     fn alloc(&mut self, len: usize) -> Result<Buffer> {
@@ -192,9 +208,17 @@ impl Mock {
         regs.ok_or_else(|| anyhow!("the capture has fewer frames"))
     }
 
-    fn run(&mut self, r: &mut Regs) -> Result<()> {
-        let want = self.next("pre")?;
+    fn run(&mut self, r: &mut Regs, unused: &Regs) -> Result<()> {
         let n = self.frame;
+        let want = match &self.jobs {
+            Some(j) => {
+                let e = j.get(n * (SIZE + JOB_TABLES)..(n + 1) * (SIZE + JOB_TABLES)).ok_or_else(|| anyhow!("the dump has fewer jobs"))?;
+                let w = Regs::from_bytes(&e[..SIZE]);
+                self.stock = BTreeMap::from([(w.0[0xf4 / 4], e[SIZE..].to_vec())]);
+                w
+            }
+            None => self.next("pre")?,
+        };
         self.frame += 1;
         let mut bad = vec![];
         for a in (0x28..0x26c).step_by(4) {
@@ -205,6 +229,13 @@ impl Mock {
             if y && a % 8 == 4 && self.ours_at(r.0[a / 4], 32).is_none() { bad.push(format!("address {a:03x} outside")); }
         }
         for a in [0x330, 0x334] { if want.0[a / 4] != r.0[a / 4] { bad.push(format!("modes {a:03x} {:x} {:x}", want.0[a / 4], r.0[a / 4])); } }
+        if self.jobs.is_some() {
+            for a in (0..SIZE).step_by(4).filter(|a| !(0x28..0x26c).contains(a) && *a != 0x384) {
+                let d = (want.0[a / 4] ^ r.0[a / 4]) & !unused.0[a / 4];
+                if d != 0 { bad.push(format!("register {a:03x} kernel {:08x} ours {:08x}", want.0[a / 4], r.0[a / 4])); }
+            }
+        }
+        let dump = self.jobs.is_some();
         let mut cmp = |s: &mut Self, name: &str, reg: usize, off: u32, off2: u32, len: usize| {
             let (x, y) = (want.0[reg / 4], r.0[reg / 4]);
             if x == 0 || y == 0 { return; }
@@ -236,10 +267,19 @@ impl Mock {
         };
         let (f, g) = (first(self, &want, false), first(self, r, true));
         let size = |v: u32, t: u32| (v >> 7).wrapping_sub(v >> 2 & 31).wrapping_sub(t) as usize;
-        cmp(self, "stream", 0x3c, (p >> 2 & 31) + f, (q >> 2 & 31) + g, size(p, f).min(size(q, g)));
+        if !dump { cmp(self, "stream", 0x3c, (p >> 2 & 31) + f, (q >> 2 & 31) + g, size(p, f).min(size(q, g))); }
+        cmp(self, "tiles", 0x134, 0x100, 0x100, if dump { 8 } else { 0 });
+        // Columns and rows of each tile, in superblocks
+        let tiles = r.get(0x3c8, 24, 7) * r.get(0x3c8, 31, 7);
+        cmp(self, "tile sizes", 0x134, 0, 0, 2 * tiles as usize);
         if size(p, f) != size(q, g) { bad.push(format!("stream size {} {}", size(p, f), size(q, g))); }
         self.problems.extend(bad.into_iter().map(|b| format!("frame {n}: {b}")));
 
+        if dump {
+            // No hardware on either side: the counters and probabilities read back are zero.
+            *r = Regs::default();
+            return Ok(());
+        }
         let post = self.next("post")?;
         if let Some(d) = self.stock_at(post.0[0xfc / 4], crate::probs::SIZE).map(<[u8]>::to_vec) {
             if let Some(o) = self.ours_at(r.0[0xfc / 4], d.len()) { o.copy_from_slice(&d); }

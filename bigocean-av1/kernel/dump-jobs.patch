@@ -1,0 +1,80 @@
+--- a/drivers/media/platform/google/bigocean/bigocean_drv.c
++++ b/drivers/media/platform/google/bigocean/bigocean_drv.c
+@@ -57,6 +57,34 @@ void bigo_mem_free(struct bigo_dev *bigo, struct bigo_mem *mem, unsigned long at
+ 	memset(mem, 0, sizeof(*mem));
+ }
+ 
++#ifdef BIGO_DUMP
++#include <linux/debugfs.h>
++#include <linux/vmalloc.h>
++#define DUMP_ENTRY (sizeof_field(struct bigo_ctx, regs) + 0xa000)
++#define DUMP_MAX (400 * DUMP_ENTRY)
++static struct debugfs_blob_wrapper dump;
++static struct dentry *dump_file;
++static bool dry_run = true;
++module_param(dry_run, bool, 0644);
++
++static void dump_job(struct bigo_ctx *ctx)
++{
++	if (!dump.data || dump.size + DUMP_ENTRY > DUMP_MAX)
++		return;
++	memcpy(dump.data + dump.size, ctx->regs, sizeof(ctx->regs));
++	memcpy(dump.data + dump.size + sizeof(ctx->regs), ctx->tables.cpu, 0xa000);
++	dump.size += DUMP_ENTRY;
++}
++
++static ssize_t dump_clear(struct file *f, const char __user *u, size_t n, loff_t *p)
++{
++	dump.size = 0;
++	return n;
++}
++static const struct file_operations dump_clear_fops = { .open = simple_open, .write = dump_clear };
++static struct dentry *clear_file;
++#endif
++
+ /* Jobs */
+ 
+ static void *ctrl_data(struct bigo_ctx *ctx, u32 id)
+@@ -151,6 +179,16 @@ static void bigo_device_run(void *priv)
+ 		return;
+ 	}
+ 
++#ifdef BIGO_DUMP
++	dump_job(ctx);
++	if (dry_run) {
++		memset(ctx->regs, 0, sizeof(ctx->regs));
++		bigo_av1_done(ctx);
++		v4l2_m2m_buf_done_and_job_finish(bigo->m2m_dev, ctx->fh.m2m_ctx,
++						 VB2_BUF_STATE_DONE);
++		return;
++	}
++#endif
+ 	schedule_delayed_work(&bigo->watchdog, msecs_to_jiffies(BIGO_TIMEOUT_MS));
+ 	memcpy_toio(bigo->base, ctx->regs, sizeof(ctx->regs));
+ 	/* The tables have to be in memory before the start. */
+@@ -819,6 +857,11 @@ static int bigo_probe(struct platform_device *pdev)
+ 	ret = bigo_register(bigo);
+ 	if (ret)
+ 		return dev_err_probe(dev, ret, "cannot register\n");
++#ifdef BIGO_DUMP
++	dump.data = vzalloc(DUMP_MAX);
++	dump_file = debugfs_create_blob("bigocean_dump", 0400, NULL, &dump);
++	clear_file = debugfs_create_file("bigocean_clear", 0200, NULL, NULL, &dump_clear_fops);
++#endif
+ 	dev_info(dev, "AV1 decoder %#x as %s\n", readl(bigo->base + BIGO_REG_PRODUCT),
+ 		 video_device_node_name(&bigo->vdev));
+ 	return 0;
+@@ -828,6 +871,13 @@ static void bigo_remove(struct platform_device *pdev)
+ {
+ 	struct bigo_dev *bigo = platform_get_drvdata(pdev);
+ 
++#ifdef BIGO_DUMP
++	debugfs_remove(dump_file);
++	debugfs_remove(clear_file);
++	vfree(dump.data);
++	dump.data = NULL;
++	dump.size = 0;
++#endif
+ 	media_device_unregister(&bigo->mdev);
+ 	v4l2_m2m_unregister_media_controller(bigo->m2m_dev);
+ 	video_unregister_device(&bigo->vdev);

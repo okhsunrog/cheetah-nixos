@@ -1,0 +1,45 @@
+From: okhsunrog <me@okhsunrog.dev>
+Subject: [PATCH] avcodec/v4l2_request_av1: fix streams with several tiles
+
+mi_col_starts and mi_row_starts are in units of 4x4 samples in the V4L2
+control, not in superblocks. And the offsets of the tiles are relative to
+their own tile group: only set the entries of the group being added, or
+those of the groups before move past the end of the data.
+
+---
+--- a/libavcodec/v4l2_request_av1.c
++++ b/libavcodec/v4l2_request_av1.c
+@@ -130,6 +130,7 @@
+ static void fill_frame(struct v4l2_ctrl_av1_frame *ctrl, const AV1DecContext *s)
+ {
+     const AV1RawFrameHeader *frame_header = s->raw_frame_header;
++    const int mi_per_sb = s->raw_seq->use_128x128_superblock ? 32 : 16;
+     const CodedBitstreamAV1Context *cbctx = s->cbc->priv_data;
+     uint8_t remap_lr_type[4] = {
+         V4L2_AV1_FRAME_RESTORE_NONE,
+@@ -232,13 +233,13 @@
+         ctrl->tile_info.flags |= V4L2_AV1_TILE_INFO_FLAG_UNIFORM_TILE_SPACING;
+ 
+     for (i = 0; i < frame_header->tile_cols; i++) {
+-        ctrl->tile_info.mi_col_starts[i] = frame_header->tile_start_col_sb[i];
++        ctrl->tile_info.mi_col_starts[i] = frame_header->tile_start_col_sb[i] * mi_per_sb;
+         ctrl->tile_info.width_in_sbs_minus_1[i] = frame_header->width_in_sbs_minus_1[i];
+     }
+     ctrl->tile_info.mi_col_starts[i] = 2 * ((cbctx->frame_width + 7) >> 3);
+ 
+     for (i = 0; i < frame_header->tile_rows; i++) {
+-        ctrl->tile_info.mi_row_starts[i] = frame_header->tile_start_row_sb[i];
++        ctrl->tile_info.mi_row_starts[i] = frame_header->tile_start_row_sb[i] * mi_per_sb;
+         ctrl->tile_info.height_in_sbs_minus_1[i] = frame_header->height_in_sbs_minus_1[i];
+     }
+     ctrl->tile_info.mi_row_starts[i] = 2 * ((cbctx->frame_height + 7) >> 3);
+@@ -508,7 +509,8 @@
+         controls->allocated_tile_group_entries = controls->num_tile_group_entries;
+     }
+ 
+-    for (int i = 0; i < controls->num_tile_group_entries; i++) {
++    // The offsets are relative to this tile group.
++    for (int i = s->tg_start; i <= s->tg_end && i < controls->num_tile_group_entries; i++) {
+         controls->tile_group_entries[i] = (struct v4l2_ctrl_av1_tile_group_entry) {
+             .tile_offset = controls->pic.output->bytesused +
+                            s->tile_group_info[i].tile_offset,

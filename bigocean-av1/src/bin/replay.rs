@@ -75,7 +75,7 @@ fn clip(dir: &Path, dev: &Device, verbose: bool) -> Result<bool> {
                     bufs.get_mut(&descr).context("descriptor")?.1.write(|p| p[..d.len()].copy_from_slice(&d));
                 }
                 let h = std::time::Instant::now();
-                if let Err(e) = dev.run(&mut r) { failed += 1; notes += &format!(" f{frames}: {e} status {:#x}", r.0[2]); }
+                if let Err(e) = dev.run(&mut r, &Regs::default()) { failed += 1; notes += &format!(" f{frames}: {e} status {:#x}", r.0[2]); }
                 hw += h.elapsed();
                 if verbose { println!("  frame {frames} status {:#x}", r.0[2]); }
                 frames += 1;

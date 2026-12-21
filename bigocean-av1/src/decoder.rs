@@ -161,7 +161,7 @@ impl Decoder {
         };
         if h.frame_is_intra { pic.motion.write(|m| m.fill(0)); }
 
-        let (mut r, _) = frame::build(f, Output::default());
+        let (mut r, unused) = frame::build(f, Output::default());
         self.modes.write(&mut r);
         let use_motion = r.get(0x41c, 10, 3);
         let use_segment_map = r.get(0x41c, 13, 1) != 0;
@@ -233,7 +233,7 @@ impl Decoder {
         }
 
         let t = std::time::Instant::now();
-        self.dev.run(&mut r).with_context(|| format!("decode, status {:#x}", r.0[2]))?;
+        self.dev.run(&mut r, &unused).with_context(|| format!("decode, status {:#x}", r.0[2]))?;
         self.hw_time += t.elapsed();
         if r.0[2] & 0x2c != 0 { bail!("decode error, status {:#x}", r.0[2]); }
         self.modes = Modes::update(&r);

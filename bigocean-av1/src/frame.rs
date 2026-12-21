@@ -13,6 +13,9 @@ pub struct Output {
 /// and of the horizontal scale (16 bits, the vertical one follows).
 const REF_SIZE: [(usize, u32); 7] = [(0x2c8, 4), (0x2c8, 31), (0x2cc, 26), (0x3d0, 17), (0x3d4, 12), (0x3d8, 7), (0x3dc, 2)];
 const REF_SCALE: [(usize, u32); 7] = [(0x2d0, 22), (0x388, 15), (0x38c, 15), (0x3dc, 29), (0x3e0, 29), (0x3e4, 29), (0x3e8, 29)];
+/// Set if the reference is shown after the frame. The first three never are in the captures; their
+/// place comes from the vendor's library.
+const REF_SIGN: [(usize, u32); 7] = [(0x2e4, 10), (0x2e4, 11), (0x2e4, 12), (0x3ec, 29), (0x3ec, 30), (0x3ec, 31), (0x3f0, 0)];
 /// Loop filter level features, 7 bits for each of the 8 segments.
 const SEG_LF: [(usize, u32); 4] = [(0x3fc, 29), (0x404, 21), (0x40c, 13), (0x414, 5)];
 
@@ -287,7 +290,8 @@ pub fn build(f: &Frame, out: Output) -> (Regs, Regs) {
         let (a, b) = REF_SCALE[i];
         w.f(a, b, 16, sx);
         w.f(a, b + 16, 16, sy);
-        w.f(0x3ec, 26 + i as u32, 1, dist(s, r.order_hint, h.order_hint) > 0);
+        let (a, b) = REF_SIGN[i];
+        w.f(a, b, 1, dist(s, r.order_hint, h.order_hint) > 0);
         w.f(0x3d0, 3 + 2 * i as u32, 2, h.global_motion_params.gm_type[i + 1] as u32);
         let d = dist(s, h.order_hint, r.order_hint);
         w.f(0x41c, 14 + 9 * i as u32, 9, d);
@@ -312,7 +316,7 @@ pub fn build(f: &Frame, out: Output) -> (Regs, Regs) {
         w.unused(0x2d0, 21, 1);
         w.unused(0x2e0, 31, 1);
         w.unused(0x3d0, 3, 14);
-        w.unused(0x3ec, 26, 7);
+        for (a, b) in REF_SIGN { w.unused(a, b, 1); }
         w.unused(0x41c, 9, 1);
         w.unused(0x41c, 14, 126);
         w.unused(0x46c, 10, 9);
