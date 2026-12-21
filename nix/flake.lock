@@ -91,11 +91,11 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1797827518,
-        "narHash": "sha256-NevEtN8GRMrzUqqQULoRqt8z+6V0j8P9BrSQbG9NVmw=",
+        "lastModified": 1797877745,
+        "narHash": "sha256-bThtzfARAAz36JkWa+GurDd8njBqX79IEsj3yj3lxPs=",
         "owner": "okhsunrog",
         "repo": "floppa-vpn",
-        "rev": "ce2e34f79a1995771151a37fa50b7fe61bd5419c",
+        "rev": "5809c0a22669c7262636ff95267b9ed53717199d",
         "type": "github"
       },
       "original": {

@@ -74,7 +74,7 @@
       mkSystem = kernel: extraKernelModules: nixpkgs.lib.nixosSystem {
         system = "aarch64-linux";
         specialArgs = {
-          inherit kernel omamobile floppa-vpn crossMusl;
+          inherit kernel omamobile floppa-vpn crossMusl cross;
           # Boot images and the initramfs are built with the build machine's tools
           # (nixos/device.nix); pocketboot is static for the initramfs.
           buildPkgs = pkgs;
