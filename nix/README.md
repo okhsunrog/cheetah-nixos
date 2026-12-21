@@ -15,7 +15,7 @@ working Android on slot A. Built on the hardware work of [Omamobile](https://git
 
 | | |
 |---|---|
-| `pkgs/kernel.nix` | cross-built (GCC). Branch `cheetah-7.4` of `../upstream/linux-omamobile` (after committing there, run `nix flake update linux-cheetah-74`). |
+| `pkgs/kernel.nix` | Cross-built with GCC from [linux-cheetah](https://github.com/okhsunrog/linux-cheetah/tree/cheetah-7.4). After pushing a full kernel update, run `nix flake update linux-cheetah-74 linux-cheetah-mods` from `nix/` when the module list is empty. |
 | `initramfs/init`, `pkgs/initramfs.nix` | storage guard (only `*_b` and `linux` writable), USB NCM + ACM rescue, handover to NixOS |
 | `pkgs/boot-images.nix` | DTB per soc_id, empty dtbo, header v4 images, AVB footers |
 | `nixos/device.nix` | `cheetah.*` device facts and boot settings; builds the initramfs and boot images from the configuration (`system.build.cheetahBootImages`, flake `.#bootImages`) |
@@ -38,9 +38,10 @@ nix build --no-link --max-jobs 1 --cores 8 --print-out-paths \
   .#checks.x86_64-linux.cheetah-sleep-kernel
 ```
 
-Generation 104 retains the previous kernel, modules and DTB. Keep that
-generation for rollback. To select it once, run
-`pocketboot boot-next --generation 104` on the phone and reboot normally.
+Generation 106 uses the [RCU fix](https://github.com/okhsunrog/linux-cheetah/commit/f1a09b0db7170494c15529b8227d028236d98643).
+Generation 105 retains the previous 7.4 kernel, modules and DTB.
+To select it once, run `pocketboot boot-next --generation 105` on the
+phone and reboot normally. Generation 104 still carries Linux 7.3.8.
 
 ### Pixel 7 Pro validation on 2026-12-21
 
@@ -93,7 +94,7 @@ The kernel boots with `s2idle` selected, but logind explicitly selects
 
 ## Development phone · 2026-12-21
 
-Generation 105 on slot B uses Cheetah Shell and cheetah-powerd. Both binaries come
+Generation 106 on slot B uses Cheetah Shell and cheetah-powerd. Both binaries come
 from the same shell input. The [board power service](nixos/powerd.nix)
 installs the system bus rules and starts the daemon at graphical.target.
 [Hardware policy](nixos/hardware.nix) registers P9412 on old device trees,
@@ -155,7 +156,7 @@ the fast path unsafe. Use matching images when replacing the whole first stage.
 
 For a new generation use `tools/deploy.sh boot` and reboot. A generation
 kernel or DTB update does not require writing either boot partition.
-For a one-shot rollback use `pocketboot boot-next --generation 104` and a
+For a one-shot rollback use `pocketboot boot-next --generation 105` and a
 normal reboot. Avoid a late kexec from the running desktop. Hold Volume Up
 during startup to open the menu. Rescue is below the generation list.
 If a jump fails before the second Pocketboot starts, the next cold boot
@@ -178,7 +179,7 @@ The boot argument is present only after kexec. Generation 89 on the
 original slot kernel exercises direct handover and lacks these new DT nodes.
 It boots the shell and USB, with a known ordering cycle between the old
 power profile service, power-profiles-daemon and multi-user.target.
-Systemd reports degraded in 89. Generations 104 and 105 boot with no cycle.
+Systemd reports degraded in 89. Generations 104 through 106 boot with no cycle.
 
 ## System sleep
 

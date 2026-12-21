@@ -96,13 +96,13 @@ return to -95 because the CPU had not resumed through cpu_resume. The
 GS201 coordinator independently reported -11 and unchanged firmware
 counters. The firmware did not report PSCI NOT_SUPPORTED in either case.
 
-### Candidate change
+### RCU fix
 
 Linux 7.4's `should_rcu_defer()` defers callbacks queued with interrupts
 disabled. Releasing the CPU hotplug percpu rwsem called
 `rcu_sync_call()` under `spin_lock_irq()`. The last CPU could reach
-suspend before the resulting IPI ran. In the candidate kernel
-(`gs201-rcu-sync`, `f1a09b0db`), the last writer still changes GP_PASSED
+suspend before the resulting IPI ran. In [the fix on cheetah-7.4](https://github.com/okhsunrog/linux-cheetah/commit/f1a09b0db7170494c15529b8227d028236d98643),
+the last writer still changes GP_PASSED
 to GP_EXIT under the lock. Only that writer enqueues the callback after
 `spin_unlock_irq()`. An intervening last exit can request GP_REPLAY.
 The patch neither clears an interrupt nor shortens the grace period.
@@ -110,6 +110,21 @@ The patch neither clears an interrupt nor shortens the grace period.
 The baseline trace recorded 32 hotplug-phase raises of rcu_defer_drain.
 The patched trace recorded zero. Two patched cycles queued work on
 resume, after the platform returned. Neither interfered with entry.
+
+### Generation 106 release check
+
+The Nix-built kernel from `f1a09b0db` booted normally through Pocketboot.
+Its running GNU build ID matched `4292859082e5846eb214721c0eb3d40c022a558f`.
+The device retained generation 105's userspace inputs, including Pocketboot,
+KM003C and Floppa VPN. The overlaid DTB was byte-identical to 105's.
+
+In a separate run, all 16 short cycles and 4 logind cycles passed in
+one boot. SoC and MIF each advanced from 0 to 20 and the RTC child
+count from 1 to 21. No early wakes, suspend failures, UFS errors or
+PCIe errors were recorded. Direct UFS reads matched the new kernel
+image before and after each logind cycle. The USB 3 root hub was kept
+active during the tests and returned to auto afterwards. The USB
+fallback under automatic host power management remains a separate issue.
 
 ## USB after resume
 

@@ -123,10 +123,10 @@
     "linux-cheetah-74": {
       "flake": false,
       "locked": {
-        "lastModified": 1797855489,
-        "narHash": "sha256-l+Qq1Tm+sH+6zgGll+ohKx76/Ftq1cVTGOEj66HgQO8=",
+        "lastModified": 1797864377,
+        "narHash": "sha256-WhndowgyKGN9dKrtm7pSa+HhKpB4c67NYQT7ZNJ9nmI=",
         "ref": "cheetah-7.4",
-        "rev": "42f47054e7a03a02f7b0ad0a333adf09bda0fa4e",
+        "rev": "f1a09b0db7170494c15529b8227d028236d98643",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/okhsunrog/linux-cheetah"
@@ -141,10 +141,10 @@
     "linux-cheetah-mods": {
       "flake": false,
       "locked": {
-        "lastModified": 1797855489,
-        "narHash": "sha256-l+Qq1Tm+sH+6zgGll+ohKx76/Ftq1cVTGOEj66HgQO8=",
+        "lastModified": 1797864377,
+        "narHash": "sha256-WhndowgyKGN9dKrtm7pSa+HhKpB4c67NYQT7ZNJ9nmI=",
         "ref": "cheetah-7.4",
-        "rev": "42f47054e7a03a02f7b0ad0a333adf09bda0fa4e",
+        "rev": "f1a09b0db7170494c15529b8227d028236d98643",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/okhsunrog/linux-cheetah"
