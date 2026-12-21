@@ -13,6 +13,11 @@
       url = "git+file:///home/okhsunrog/cheetah_dev/upstream/linux-omamobile?ref=cheetah-7.3.8&shallow=1";
       flake = false;
     };
+    # Trial kernel. Keep the 7.3.8 generation available for rollback.
+    linux-cheetah-74 = {
+      url = "git+file:///home/okhsunrog/cheetah_dev/upstream/linux-omamobile?ref=cheetah-7.4&shallow=1";
+      flake = false;
+    };
     # Sources of the modules in kmods/list.nix at a newer commit of the branch, exported by
     # tools/kmods-pack.sh (which also updates this lock), rebuilt against kernel738.
     linux-cheetah-mods = {
@@ -37,7 +42,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, omamobile, linux-cheetah-738, linux-cheetah-mods, floppa-vpn, pocketboot, cheetah-shell, km003c-rs }:
+  outputs = { self, nixpkgs, omamobile, linux-cheetah-738, linux-cheetah-74, linux-cheetah-mods, floppa-vpn, pocketboot, cheetah-shell, km003c-rs }:
     let
       build = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${build};
@@ -46,6 +51,9 @@
 
       kernel738 = cross.callPackage ./pkgs/kernel.nix {
         src = linux-cheetah-738; inherit omamobile; version = "7.3.8";
+      };
+      kernel74 = cross.callPackage ./pkgs/kernel.nix {
+        src = linux-cheetah-74; inherit omamobile; version = "7.4.0";
       };
       pocketbootPkg = crossMusl.pkgsStatic.callPackage ./pkgs/pocketboot.nix { src = pocketboot; };
       km003cSlint = cross.callPackage ./pkgs/km003c-slint.nix {
@@ -71,7 +79,7 @@
             $out/dtbs/exynos/google/gs201-cheetah.dtb
         '';
 
-      mkSystem = kernel: nixpkgs.lib.nixosSystem {
+      mkSystem = kernel: extraKernelModules: nixpkgs.lib.nixosSystem {
         system = "aarch64-linux";
         specialArgs = {
           inherit kernel omamobile floppa-vpn crossMusl;
@@ -80,7 +88,7 @@
           buildPkgs = pkgs;
           km003c-slint = km003cSlint;
           pocketboot = pocketbootPkg;
-          extraKernelModules = nixpkgs.lib.optional (import ./kmods/list.nix != [ ]) kernelModules738;
+          inherit extraKernelModules;
         };
         modules = [
           ./nixos/configuration.nix
@@ -97,7 +105,9 @@
           }
         ];
       };
-      nixosSystem = mkSystem kernel738;
+      nixosSystem = mkSystem kernel738 (nixpkgs.lib.optional (import ./kmods/list.nix != [ ]) kernelModules738);
+      # The 7.4 tree includes the driver fixes. Never load 7.3.8 updates here.
+      nixosSystem74 = mkSystem kernel74 [ ];
       # Boot images are built from the system (nixos/device.nix, cheetah.boot.*): its kernel,
       # its boot.kernelParams, an initramfs that knows both.
       bootImages738 = nixosSystem.config.system.build.cheetahBootImages;
@@ -116,6 +126,9 @@
         km003c-slint = km003cSlint;
         kernel = kernel738;
         bootImages = bootImages738;
+        "kernel-7.4" = kernel74;
+        "kernelConfig-7.4" = kernel74.configfile;
+        "bootImages-7.4" = nixosSystem74.config.system.build.cheetahBootImages;
         bootImages-dev = bootImagesDev;
         kernelModules = kernelModules738;
         kernelConfig = kernel738.configfile;
@@ -123,11 +136,18 @@
         default = bootImages738;
       };
       nixosConfigurations.cheetah = nixosSystem;
+      nixosConfigurations.cheetah-74 = nixosSystem74;
       checks.${build} = import ./pkgs/cheetah-sleep/checks.nix {
         inherit pkgs;
         system = nixosSystem;
         kernel = kernel738;
-      };
+      } // (nixpkgs.lib.mapAttrs'
+        (name: value: nixpkgs.lib.nameValuePair "${name}-74" value)
+        (import ./pkgs/cheetah-sleep/checks.nix {
+          inherit pkgs;
+          system = nixosSystem74;
+          kernel = kernel74;
+        }));
 
       # Incremental kernel work outside the sandbox: same cross toolchain and .config as the
       # Nix build. make ARCH=arm64 CROSS_COMPILE=$CROSS_COMPILE O=../out ...

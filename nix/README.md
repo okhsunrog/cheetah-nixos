@@ -22,6 +22,31 @@ working Android on slot A. Built on the hardware work of [Omamobile](https://git
 | `pkgs/firmware.nix` | firmware from the owner's factory image (fixed-output, never in git) + Mali CSF |
 | `nixos/` | Board policy, boot success, Cheetah Shell, power management, Phosh fallback and rootfs image |
 
+## Linux 7.4 trial
+
+The default `cheetah` system and development images still use 7.3.8.
+`cheetah-74` selects the `cheetah-7.4` branch of the same local kernel repository.
+The kernel, DTB and modules come from one revision. The 7.3.8 `updates/` export
+is excluded even when `kmods/list.nix` is populated.
+
+From `nix/`, after committing any further changes on that branch, update
+only `linux-cheetah-74` with `nix flake update linux-cheetah-74`.
+To build the pinned version and run its checks locally, use
+
+```sh
+nix build --no-link --max-jobs 1 --cores 8 --print-out-paths \
+  '.#"kernel-7.4"^*' '.#"bootImages-7.4"' \
+  .#checks.x86_64-linux.cheetah-sleep-74 \
+  .#checks.x86_64-linux.cheetah-sleep-kernel-74
+```
+
+For a first hardware test, keep the current boot images and default generation.
+Record the known working generation, stage a separate generation for
+`nixosConfigurations.cheetah-74`, and select it once with Pocketboot.
+Verify `uname -r` reports `7.4.0-cheetah` and check the running build ID.
+Compare display refresh and DPMS, Wi-Fi reconnect, suspend and wake, USB data,
+PD negotiation, Qi handover and idle draw under the same conditions on both kernels.
+
 ## Everyday commands (from ~/cheetah_dev)
 
 - `ssh cheetah` (NixOS) / `ssh cheetah-rescue` (initramfs rescue shell); serial console on `/dev/ttyACM0`.
