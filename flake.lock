@@ -204,9 +204,9 @@
       "flake": false,
       "locked": {
         "lastModified": 1797236743,
-        "narHash": "sha256-cry0nAI3vEdfPFjKKcjRPWwo5E6hga79A6pwSpyXiA8=",
+        "narHash": "sha256-jdwqjwO3YFSnVzdUWdHJFvH5SWnDn1onEAaZo0ani2I=",
         "ref": "refs/heads/main",
-        "rev": "c181a3ba5abf4974d534e9b87ece86db223a2f65",
+        "rev": "81a68023fc2242031f2dc6c5e1f98f7228094826",
         "revCount": 13,
         "type": "git",
         "url": "file:///home/okhsunrog/code/rust/pocketboot"
