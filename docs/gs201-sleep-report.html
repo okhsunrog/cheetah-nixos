@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Pixel 7 Pro · Расход энергии во сне</title>
+<style>
+:root{--ink:#172e35;--muted:#526772;--bg:#f4f6f3;--paper:#fff;--line:#d5dfdc;--green:#00695e;--bar:#168477;--faint:#e4f3ea;--other:#8296ac;--red:#a34228;--grid:#ecf0ef}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--ink);font:16px/1.48 system-ui,sans-serif;margin:0;font-variant-numeric:tabular-nums}main{max-width:1080px;padding:24px 32px 42px;margin:auto}header,.spread{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding-bottom:17px;font-size:13px;font-weight:600;letter-spacing:.03em}header b{display:flex;align-items:center;gap:11px;letter-spacing:.055em}header svg{color:var(--green)}header span,.muted,small{color:var(--muted)}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(31px,4.4vw,48px);line-height:1.13;letter-spacing:-.043em;font-weight:710;margin:26px 0 11px}h2{font-size:25px;line-height:1.22;letter-spacing:-.028em}h3{font-size:17px;line-height:1.32}p{max-width:78ch}.lead{color:var(--muted);max-width:72ch}
+.totals{display:grid;grid-template-columns:1fr 1fr;gap:0;margin:29px 0 20px;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden}.total{padding:21px 26px 24px}.total.primary{background:#123d3b;color:#f8fffb}.primary p{color:#d5ede6}.total h3{font-size:15px;font-weight:600}.total strong{display:block;font-size:clamp(32px,4vw,47px);line-height:1.25;letter-spacing:-.035em;margin:4px 0 8px}.total p{font-size:14px}.total strong span{font-size:.59em;letter-spacing:-.02em}
+.reading{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;color:var(--muted);font-size:14px}.reading b{color:var(--ink);font-weight:640}
+.chart{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:23px 26px;margin:26px 0 28px}.tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:18px 0 16px}
+button{color:var(--ink);border:1px solid var(--line);background:var(--paper);border-radius:9px;padding:9px 14px;cursor:pointer;font:600 14px/1.3 system-ui,sans-serif}
+button:hover{background:var(--faint)}button[aria-pressed=true]{color:white;background:var(--green);border-color:var(--green)}button:focus-visible,summary:focus-visible{outline:3px solid #d2852c;outline-offset:3px}
+#caption{font-size:15px;max-width:none;line-height:1.48}.legend{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 0 9px;color:var(--muted);font-size:13px}.legend>div{display:flex;align-items:center;gap:14px}.swatch{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--bar)}.swatch.grey{background:var(--other)}
+#rows{margin:0;padding:0;list-style:none}li.row{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:225px 1fr 90px;gap:14px;align-items:center;font-size:14px}li.row.dual{grid-template-columns:225px 1fr 144px 78px}.row .label{min-width:0;font-weight:630;line-height:1.36}.label small{display:block;font:12px/1.4 ui-monospace,monospace;overflow-wrap:anywhere;letter-spacing:-.025em;margin-top:3px}
+.bars{background:linear-gradient(to right,var(--grid) 1px, transparent 1px) left center/25% 100%;min-height:31px;display:grid;align-content:center;gap:4px}.bars span{display:block;border-radius:0 4px 4px 0;height:12px;width:var(--pc);background:var(--bar)}.single .bars span{height:15px}.bars .grey{background:var(--other)}.value{font-size:15px;text-align:right;font-weight:610;white-space:nowrap}.value i{font-style:normal;color:var(--muted);font-weight:480;margin-right:8px}.delta{color:var(--green);font-weight:600;text-align:right}.delta.more{color:var(--red)}
+#more{width:100%;margin-top:7px;padding:10px 0;font-size:14px;color:var(--green);border-radius:8px}#detail{font-size:13px;margin:14px 0 1px;max-width:none;color:var(--muted)}
+.tests{display:grid;grid-template-columns:1fr 1fr;gap:27px 38px;margin:21px 0 30px}.test{padding-top:15px;border-top:1px solid var(--line)}.test p{font-size:14px;color:var(--muted);margin:7px 0 0}.test strong{font-size:24px;letter-spacing:-.03em}.test h3{margin:0 0 5px}
+details{border-top:1px solid var(--line);padding:16px 0;font-size:14px}summary{cursor:pointer;font-size:16px;font-weight:620}details p{margin:12px 0 0;color:var(--muted);max-width:none}footer{color:var(--muted);padding:17px 0;border-top:1px solid var(--line);font-size:13px}a{color:var(--green);text-underline-offset:3px}
+@media(max-width:780px){main{padding:16px 18px 26px}.chart{padding:18px 15px}.total{padding:17px}.tests{gap:20px}.row .label{font-size:14px}li.row,li.row.dual{grid-template-columns:minmax(0,1fr) max-content max-content;gap:3px 8px}.bars{grid-row:2;grid-column:1/-1;min-height:14px;gap:3px}.bars span,.single .bars span{height:8px}.single .value{grid-column:2/-1}.value,.delta{font-size:14px}.label small{font-size:11px}.tabs{gap:5px}.tabs button{padding:9px 11px;font-size:13px}}
+@media(max-width:560px){.totals,.tests{grid-template-columns:1fr}.total strong{font-size:36px}.lead{font-size:15px}.total{padding:16px 18px}.value i{margin-right:5px}.delta{font-size:13px}.chart{margin:23px -6px}.tests .test{padding-top:12px}h2{font-size:22px}.tabs button{padding:9px 6px;font-size:12px;flex:auto}header{font-size:12px}.reading{gap:4px 6px}.label small{font-size:10px}.value{font-size:13px}li.row.dual{gap:6px}}
+@media(prefers-color-scheme:dark){:root{--ink:#e7f2ef;--muted:#afc4c0;--paper:#172525;--bg:#101b1c;--line:#334746;--grid:#2c3b39;--faint:#294644;--bar:#47baa5;--green:#79dcc6;--other:#859ab8;--red:#ffa188}button[aria-pressed=true]{color:#102d27}.total.primary{background:#174a44}}
+@media print{body{background:white;color:black}.tabs,#more{display:none}.bars,.total{print-color-adjust:exact}li.row,.test,.total{break-inside:avoid}details{display:none}}
+.opts{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.opts label{margin-top:14px}.opts select{color:var(--ink);background:var(--paper);font:inherit;border:1px solid var(--line);border-radius:7px;padding:6px 7px;margin-left:4px}
+@media(max-width:560px){.tabs{display:grid;grid-template-columns:repeat(2,1fr)}.tabs button{font-size:13px}.opts{gap:0}}
+</style></head>
+<body><main>
+<header><b><svg width="28" height="27" viewBox="0 0 28 27" aria-hidden="true"><rect x="2" y="12" width="6" height="13" rx="2" fill="currentColor"/><rect x="11" y="3" width="6" height="22" rx="2" fill="currentColor"/><rect x="20" y="7" width="6" height="18" rx="2" fill="currentColor"/></svg>PIXEL 7 PRO · GS201</b><span>NixOS · 13 декабря 2026</span></header>
+<h1>Расход энергии в глубоком сне</h1>
+<p class="lead">За 15 минут на аккумуляторе телефон провёл во сне 99,3% времени. Экран оставался выключенным. Телефон проснулся по будильнику RTC.</p>
+<div class="totals">
+<div class="total primary"><h3>Весь телефон по счётчику заряда</h3><strong>≈ 0,41 <span>Вт</span></strong><p>Средний ток 95,2 мА. За 907,37 с аккумулятор отдал 24 мА·ч при среднем напряжении 4,27 В.</p></div>
+<div class="total"><h3>24 измеряемые линии питания</h3><strong>193 <span>мВт</span></strong><p class="muted">Сумма каналов ODPM за то же время. Часть преобразователей и потери при преобразовании остаются за пределами этого измерения.</p></div>
+</div>
+<div class="reading"><b>900,86 с сна</b> · <span>1 цикл SoC</span> · <span>6 отключений MIF</span> · <span>0 кадров на дисплей</span> · <span>31,4 → 29,1 °C на батарее</span></div>
+<section class="chart">
+<h2>Мощность по линиям питания</h2>
+<div class="tabs" role="group" aria-label="Результаты измерений">
+<button data-key="battery" aria-pressed="true">Батарея</button>
+<button data-key="stock" aria-pressed="false">s2idle и deep</button>
+<button data-key="other" aria-pressed="false">Ещё 10 линий</button>
+<button data-key="ldo" aria-pressed="false">56 LDO</button>
+</div>
+<p id="caption" aria-live="polite"></p>
+<div class="opts">
+<label id="baseline-wrap" hidden>Сравнить с <select id="baseline"><option value="s2idle">s2idle</option><option value="dark">работой без сна</option></select></label>
+<label id="sort-wrap" hidden>Порядок <select id="order"><option value="delta">по изменению</option><option value="deep">по расходу в deep</option></select></label>
+</div>
+<div class="legend"><div id="legend"></div><span id="units"></span></div>
+<ol id="rows"></ol>
+<button id="more" aria-expanded="false" aria-controls="rows">Показать все линии</button>
+<p id="detail"></p>
+</section>
+<h2>Проверки на телефоне</h2>
+<div class="tests">
+<div class="test"><h3>Пробуждения</h3><strong>100 из 100</strong><p>На поколении 89 через logind, с подключённым USB и временной паузой зарядки. После каждого цикла проверялись накопитель, память, USB и Wi-Fi.</p></div>
+<div class="test"><h3>Переходы с Wi-Fi</h3><strong>2,79 → 1,17 с</strong><p>Медиана времени вне сна в двух сериях по шесть циклов. Драйвер пропускает три паузы по 500 мс после подтверждённого отключения от точки доступа.</p></div>
+<div class="test"><h3>Кнопка и кабель</h3><strong>Power · RTC · USB-C</strong><p>Каждый источник подтверждён отдельно. У кнопки зафиксированы нажатие и отпускание. Кабель разбудил систему, после чего тест включил экран программно.</p></div>
+<div class="test"><h3>Передача по USB после сна</h3><strong>153 / 170 МБ/с</strong><p>SCP на телефон и обратно, медианы трёх копирований файла 256 МиБ в память. В одном потоке TCP получено 1,67 и 2,55 Гбит/с.</p></div>
+</div>
+<details><summary>Как читать измерения</summary>
+<p>MAX77759-FG считает накопленный заряд. Средняя мощность равна убыли заряда в мА·ч, умноженной на среднее напряжение в вольтах и делённой на время в часах. Шаг 2 мА·ч соответствует 34 мВт за это окно. Итог включает 6,51 с вне сна. Мгновенный ток в отдельный момент сна по этому тесту определить нельзя.</p>
+<p>Два измерителя S2MPG12 и S2MPG13 накапливают энергию по 12 каналам каждый. Мощность каждого канала получена делением разницы энергий на длительность окна. Названия соответствуют электрическим линиям. Например, нагрузка на VDD_CAM сама по себе не доказывает, что сенсор камеры работал.</p>
+<p>Значения на аккумуляторе и при подключённом USB сняты в разных условиях. Для сравнения режимов используются только окна с одинаковой картой измерений. Пересекающиеся карты нельзя складывать. Измерение на одном экземпляре не прогнозирует время автономной работы.</p></details>
+<footer>Pixel 7 Pro · Cheetah · Linux 7.3.8 · <a href="gs201-sys-sleep-results.md">Протокол измерений</a> · <a href="gs201-sleep-battery.csv">Данные на аккумуляторе</a> · <a href="gs201-sleep-ldo.csv">Все LDO</a></footer>
+</main>
+<script>
+'use strict';
+const data={"battery":{"summary":"Во сне на аккумуляторе больше всего среди этих каналов потребляли две линии питания LDO и линия VDD_CAM. Вместе они дали 74,6 мВт.","note":"Поколение 87. Кабель отключён, Wi-Fi вернулся после пробуждения. Сумма 24 каналов не охватывает всё устройство.","rows":[["L7S_SENSORS",0,0.26],["L14S_ALIVE",0,1.016],["L2S_PLL_MIPI_UFS",0,6.881],["VSYS_PWR_DISPLAY",0,0.629],["VSYS_PWR_WLAN_BT",0,14.996],["L9S_GNSS_CORE",0,0.005],["S1S_VDD_CAM",0,23.23],["S2S_VDD_G3D",0,0.185],["S4S_VDD2H_MEM",0,13.267],["S5S_VDDQ_MEM",0,3.172],["S8S_VDD_G3D_L2",0,5.909],["S9S_VDD_AOC",0,16.92],["L15M_VDD_SLC_M",0,0.185],["S10M_VDD_TPU",0,0.0],["S6M_LLDO1",0,25.224],["VSYS_PWR_MMWAVE",0,0.0],["VSYS_PWR_MODEM",0,10.033],["VSYS_PWR_RFFE",0,6.697],["S1M_VDD_MIF",0,21.222],["S2M_VDD_CPUCL2",0,0.116],["S3M_VDD_CPUCL1",0,0.409],["S4M_VDD_CPUCL0",0,8.401],["S5M_VDD_INT",0,8.492],["S8M_LLDO2",0,26.124]]},"stock":{"summary":"Средняя мощность по 24 линиям снизилась с 489,9 до 202,5 мВт. Экономия за равное время составила 58,7%.","note":"Подключён USB 5 В, зарядка приостановлена. Два окна по 120 с на режим. Серый столбец показывает s2idle, зелёный — SYS_SLEEP. В последнем столбце показана разница в мВт.","rows":[["L14S_ALIVE",0.912,1.01],["L15M_VDD_SLC_M",19.188,0.118],["L2S_PLL_MIPI_UFS",130.545,6.685],["L7S_SENSORS",0.28,0.262],["L9S_GNSS_CORE",0.013,0.007],["S10M_VDD_TPU",0.0,0.0],["S1M_VDD_MIF",9.621,21.535],["S1S_VDD_CAM",58.712,24.217],["S2M_VDD_CPUCL2",0.11,0.135],["S2S_VDD_G3D",26.719,0.092],["S3M_VDD_CPUCL1",0.405,0.392],["S4M_VDD_CPUCL0",21.979,8.495],["S4S_VDD2H_MEM",14.293,13.614],["S5M_VDD_INT",60.733,9.606],["S5S_VDDQ_MEM",3.102,2.684],["S6M_LLDO1",31.71,25.293],["S8M_LLDO2",47.259,27.444],["S8S_VDD_G3D_L2",6.745,6.062],["S9S_VDD_AOC",17.025,16.896],["VSYS_PWR_DISPLAY",3.485,1.675],["VSYS_PWR_MMWAVE",0.0,0.0],["VSYS_PWR_MODEM",8.012,9.91],["VSYS_PWR_RFFE",7.054,7.339],["VSYS_PWR_WLAN_BT",21.992,19.044]]},"other":{"summary":"Десять дополнительных преобразователей дали 594,9 мВт в s2idle и 295,6 мВт в SYS_SLEEP.","note":"Отдельный замер при USB 5 В, по два окна на режим. Изменены только источники измерений. Некоторые преобразователи питают другие измеряемые цепи. Их сумму нельзя напрямую прибавить к 193 мВт на аккумуляторе.","rows":[["BB_HLDO",0.0,0.0],["S10S_LLDO3",11.228,10.906],["S3S_LLDO1",152.41,20.752],["S6S_LLDO2",23.162,19.299],["S7M_VDD_INT_M",37.337,16.558],["S7S_MLDO",226.5,113.857],["S9M_LLDO3",90.056,59.914],["SA",15.208,15.21],["SC",9.724,9.751],["SD",29.316,29.329]]},"ldo":{"summary":"Главные линии среди LDO — L8M и L9M для USB. Вместе в глубоком сне они показали 98,4 мВт с кабелем. В отдельном замере без кабеля до пробуждения от подключения вышло 98,5 мВт.","note":"В таблице кабель подключён, экран погашен во всех режимах. Использованы четыре раскладки счётчиков. Малое или нулевое значение не доказывает отключение питания. Не складывайте эти значения с выходами питающих преобразователей.","rows":[["L9M_USB",55.423,51.495,96.44],["L8M_USB",48.362,46.881,106.7],["L2M_ALIVE",23.952,23.772,24.45],["L3M_VDD_AOC_RET",23.661,20.739,25.64],["L1S_VDD_G3D_M",12.411,11.682,13.2],["L1M_ALIVE",11.935,10.949,12.37],["L2S_PLL_MIPI_UFS",130.545,6.685,134.25],["L4M_HSI",75.028,4.622,75.51],["L26M_TS_AVDD",4.547,4.552,4.39],["L25M_TSP_DVDD",2.221,2.289,2.22],["L7M_VDD_HSI",20.084,2.212,30.69],["L12M_VDD_CPUCL0_M",9.464,1.776,10.4],["L17M_VDD_CPUCL2_M",1.793,1.663,1.58],["L14M_TCXO",1.517,1.457,1.54],["L6M_PLL",1.533,1.3,1.56],["L14S_ALIVE",0.912,1.01,0.93],["L8S_SPARE",0.927,0.857,0.93],["L25S_SPARE",0.763,0.723,0.79],["L23S_SPARE",0.768,0.721,0.79],["L24S_SPARE",0.75,0.708,0.76],["L21M_GSC",0.705,0.671,0.72],["L11M_VDD_CPUCL1_M",0.604,0.58,0.74],["L13S_DPAUX",0.609,0.566,0.62],["L3S_PCIE1",3.503,0.543,3.74],["L26S_SPARE",0.556,0.526,0.57],["L10M_USB",0.493,0.454,6.47],["L27S_SPARE",0.459,0.423,0.47],["L28S_SPARE",0.388,0.368,0.4],["L5S_PROX",0.387,0.359,0.39],["L22M_SPARE",0.402,0.356,0.41],["L15S_UDFPS_AVDD",0.38,0.354,0.38],["L20S_DMIC2",0.324,0.302,0.33],["L19S_DMIC3",0.321,0.301,0.33],["L6S_SPARE",0.307,0.291,0.31],["L16S_UWB",0.292,0.273,0.3],["L20M_DMIC1",0.289,0.27,0.29],["L7S_SENSORS",0.28,0.262,0.28],["L24M_SPARE",0.246,0.255,0.24],["L13M_VDD_TPU_M",0.298,0.25,0.32],["L16M_PCIE0",10.413,0.244,10.47],["L18S_PCIE1",0.266,0.238,0.42],["L18M_PCIE0",31.584,0.225,31.64],["L17S_UWB",0.229,0.209,0.23],["L19M_SPARE",0.242,0.208,0.26],["L11S_GNSS_AUX",0.218,0.202,0.22],["L22S_SPARE",0.217,0.201,0.22],["L10S_GNSS_RF",0.217,0.197,0.22],["L4S_SPARE",0.209,0.195,0.21],["L28M_DISP",0.227,0.194,0.24],["L21S_VDD2L_MEM",0.265,0.176,0.37],["L5M_TCXO",0.11,0.165,0.11],["L15M_VDD_SLC_M",19.188,0.118,20.86],["L27M_DISP_VCI",0.098,0.105,0.09],["L23M_SPARE",0.101,0.081,0.1],["L12S_CAMIO",0.063,0.028,0.07],["L9S_GNSS_CORE",0.013,0.007,0.02]]}};
+const q=s=>document.querySelector(s),fmt=(n,k=2)=>n.toLocaleString('ru-RU',{minimumFractionDigits:k,maximumFractionDigits:k});
+const names={"L7S_SENSORS":"Датчики","L14S_ALIVE":"Постоянное питание","L2S_PLL_MIPI_UFS":"PLL, MIPI и накопитель","VSYS_PWR_DISPLAY":"Дисплей","VSYS_PWR_WLAN_BT":"Wi-Fi и Bluetooth","L9S_GNSS_CORE":"Спутниковая навигация","S1S_VDD_CAM":"Линия камеры","S2S_VDD_G3D":"Графика","S4S_VDD2H_MEM":"Память · VDD2H","S5S_VDDQ_MEM":"Память · VDDQ","S8S_VDD_G3D_L2":"Кэш графики","S9S_VDD_AOC":"Сопроцессор AoC","L15M_VDD_SLC_M":"Системный кэш","S10M_VDD_TPU":"Ускоритель TPU","S6M_LLDO1":"Питание LDO · 1M","VSYS_PWR_MMWAVE":"Модем mmWave","VSYS_PWR_MODEM":"Модем","VSYS_PWR_RFFE":"Радиотракт","S1M_VDD_MIF":"Интерфейс памяти","S2M_VDD_CPUCL2":"Ядра CPU · большие","S3M_VDD_CPUCL1":"Ядра CPU · средние","S4M_VDD_CPUCL0":"Ядра CPU · малые","S5M_VDD_INT":"Внутренняя шина","S8M_LLDO2":"Питание LDO · 2M","S7M_VDD_INT_M":"Шина INT_M","S9M_LLDO3":"Питание LDO · 3M","S3S_LLDO1":"Питание LDO · 1S","S6S_LLDO2":"Питание LDO · 2S","S7S_MLDO":"Питание MLDO","S10S_LLDO3":"Питание LDO · 3S","SA":"Ввод-вывод · BUCKA","SC":"Ввод-вывод · BUCKC","SD":"Ввод-вывод · BUCKD","BB_HLDO":"Питание HLDO · Boost","L9M_USB":"USB","L8M_USB":"USB","L2M_ALIVE":"Постоянное питание","L3M_VDD_AOC_RET":"Удержание AoC","L1S_VDD_G3D_M":"Память GPU","L1M_ALIVE":"Постоянное питание","L4M_HSI":"Интерфейсы HSI","L26M_TS_AVDD":"Тачскрин · AVDD","L25M_TSP_DVDD":"Тачскрин · DVDD","L7M_VDD_HSI":"Питание HSI","L12M_VDD_CPUCL0_M":"CPU · малые ядра","L17M_VDD_CPUCL2_M":"CPU · большие ядра","L14M_TCXO":"Генератор TCXO","L6M_PLL":"Генератор PLL","L8S_SPARE":"Резерв","L25S_SPARE":"Резерв","L23S_SPARE":"Резерв","L24S_SPARE":"Резерв","L21M_GSC":"GSC","L11M_VDD_CPUCL1_M":"CPU · средние ядра","L13S_DPAUX":"DisplayPort · AUX","L3S_PCIE1":"PCIe 1","L26S_SPARE":"Резерв","L10M_USB":"USB","L27S_SPARE":"Резерв","L28S_SPARE":"Резерв","L5S_PROX":"Датчик приближения","L22M_SPARE":"Резерв","L15S_UDFPS_AVDD":"Сканер отпечатков","L20S_DMIC2":"Микрофон 2","L19S_DMIC3":"Микрофон 3","L6S_SPARE":"Резерв","L16S_UWB":"UWB","L20M_DMIC1":"Микрофон 1","L24M_SPARE":"Резерв","L13M_VDD_TPU_M":"Память TPU","L16M_PCIE0":"PCIe 0","L18S_PCIE1":"PCIe 1","L18M_PCIE0":"PCIe 0","L17S_UWB":"UWB","L19M_SPARE":"Резерв","L11S_GNSS_AUX":"GNSS · AUX","L22S_SPARE":"Резерв","L10S_GNSS_RF":"Радиотракт GNSS","L4S_SPARE":"Резерв","L28M_DISP":"Дисплей","L21S_VDD2L_MEM":"Память · VDD2L","L5M_TCXO":"Генератор TCXO","L27M_DISP_VCI":"Панель · VCI","L23M_SPARE":"Резерв","L12S_CAMIO":"Интерфейс камеры"};
+let tab='battery',full=false;
+const tabs=[...document.querySelectorAll('button[data-key]')];
+const span=(text,css)=>{const a=document.createElement('span');a.textContent=text;if(css)a.className=css;return a};
+function show(){
+  const m=data[tab], dual=tab!=='battery',ldo=tab==='ldo',dark=ldo&&q('#baseline').value==='dark';
+  q('#baseline-wrap').hidden=!ldo;
+  q('#sort-wrap').hidden=!dual;
+  const byChange=dual&&q('#order').value==='delta';
+  const lines=m.rows.map(r=>dark?[r[0],r[3],r[2]]:r).sort((a,b)=>(byChange?Math.abs(b[2]-b[1])-Math.abs(a[2]-a[1]):b[2]-a[2])||b[2]-a[2]);
+  const max=Math.max(0.001,...lines.map(x=>Math.max(x[1],x[2])));
+  for(const a of tabs)a.setAttribute('aria-pressed',String(a.dataset.key===tab));
+  q('#caption').textContent=m.summary;
+  q('#detail').textContent=m.note;
+  q('#units').textContent=dual?'мВт · изменение при переходе в deep':'мВт · от большей мощности к меньшей';
+  const legend=q('#legend');legend.replaceChildren();
+  if(dual){let a=span(dark?'Без сна':'s2idle');a.prepend(span('','swatch grey'));legend.append(a)}
+  let b=span('SYS_SLEEP');b.prepend(span('','swatch'));legend.append(b);
+  const rows=q('#rows');rows.replaceChildren();
+  const shown=full?lines:lines.slice(0,8);
+  for(const [id,before,after] of shown){
+    const row=document.createElement('li');row.className='row '+(dual?'dual':'single');
+    const label=span(names[id]||id,'label');const code=document.createElement('small');code.textContent=id;label.append(code);
+    const bars=span('','bars');bars.setAttribute('aria-hidden','true');
+    for(const [v,cls] of (dual?[[before,'grey'],[after,'']]:[[after,'']])){const bar=span('',cls);bar.style.setProperty('--pc',String(v/max*100)+'%');bars.append(bar)}
+    const val=span('','value');
+    if(dual){const base=document.createElement('i');base.textContent=fmt(before,2)+' →';val.append(base)}
+    val.append(document.createTextNode(fmt(after,after>0&&after<0.1?3:2)));
+    row.append(label,bars,val);
+    if(dual){let change=after-before, sign=Math.abs(change)<0.005?'':change>0?'+':'−';row.append(span(sign+fmt(Math.abs(change)), 'delta'+(change>=0.005?' more':'')))}
+    rows.append(row);
+  }
+  const more=q('#more');more.hidden=lines.length<=8;more.setAttribute('aria-expanded',String(full));more.textContent=full?'Свернуть до 8 линий':'Показать все линии ('+lines.length+')';
+}
+for(const button of tabs)button.addEventListener('click',()=>{tab=button.dataset.key;q('#order').value=tab==='ldo'?'deep':'delta';full=false;show()});
+q('#baseline').addEventListener('change',show);q('#order').addEventListener('change',show);
+q('#more').addEventListener('click',()=>{full=!full;show()});show();
+</script></body></html>

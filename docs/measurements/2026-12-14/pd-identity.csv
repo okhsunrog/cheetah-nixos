@@ -1,0 +1,22 @@
+run,time_us,sop,sender,message,wire_hex
+block,75938000,SOP',port,"Discover Identity REQ, PD SID, SVDM 2.1",8f1001a800ff
+block,75941000,SOP',cable,"Discover Identity ACK, PD SID, SVDM 2.1",8f5141a800ff00000018000000000000000042200800
+block,76109000,SOP,sink,RDO: PDO#2 (Fixed 9V @ 3.0A (27W)) @ 2.2A,8210dc700323
+block,76395000,SOP,sink,"Discover Identity REQ, PD SID, SVDM 2.0",8f1201a000ff
+block,76401000,SOP,source,"Discover Identity ACK, PD SID, SVDM 2.1",af5941a800ffcf29c001000000000000097200000040
+block,76404000,SOP,sink,"Discover SVIDs REQ, PD SID, SVDM 2.0",8f1402a000ff
+marker,36489000,SOP',port,"Discover Identity REQ, PD SID, SVDM 2.1",8f1001a800ff
+marker,36492000,SOP',cable,"Discover Identity ACK, PD SID, SVDM 2.1",8f5141a800ff00000018000000000000000042200800
+marker,36494000,SOP,source,[SPR Source Capabilities],a1612c91910a2cd112002cc113002cb11400f44116006432a4c9
+marker,36505000,SOP,sink,RDO: PDO#2 (Fixed 9V @ 3.0A (27W)) @ 2.2A,8210dc700323
+marker,36790000,SOP,sink,"Discover Identity REQ, PD SID, SVDM 2.0",8f1201a000ff
+marker,36796000,SOP,source,"Discover Identity ACK, PD SID, SVDM 2.1",af5741a800ffcf29c001000000000000097200000040
+marker,36799000,SOP,sink,VCONN_Swap,8b04
+marker,36800000,SOP,source,Accept,a309
+marker,36803000,SOP,sink,PS_RDY,8606
+marker,36855000,SOP',port,Soft_Reset,8d00
+marker,36857000,SOP',cable,Accept,8301
+marker,36860000,SOP',port,"Discover Identity REQ, PD SID, SVDM 2.0",8f1201a000ff
+marker,36863000,SOP',cable,"Discover Identity ACK, PD SID, SVDM 2.1",8f5341a800ff00000018000000000000000042200800
+marker,36866000,SOP,sink,"Discover SVIDs REQ, PD SID, SVDM 2.0",8f1802a000ff
+marker,36871000,SOP,source,Not_Supported,b00b

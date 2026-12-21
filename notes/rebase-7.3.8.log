@@ -1,0 +1,1 @@
+97b97fc589 phy: exynos5-usbdrd: Balance underlying UTMI PHY initialization -- SKIPPED: Exynos2200-only error handling (no hw test); v7.3.8 reworked the same code (utmi_init returns int, phy_cfg->phy_init).

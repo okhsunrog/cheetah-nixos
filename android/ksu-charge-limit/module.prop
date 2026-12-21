@@ -1,0 +1,6 @@
+id=charge_limit
+name=Charge limit
+version=1.0
+versionCode=1
+author=okhsunrog
+description=Holds the battery between START and STOP percent (google_charger charge_start/stop_level). Settings: /data/adb/charge-limit.conf
