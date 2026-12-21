@@ -47,6 +47,31 @@ Verify `uname -r` reports `7.4.0-cheetah` and check the running build ID.
 Compare display refresh and DPMS, Wi-Fi reconnect, suspend and wake, USB data,
 PD negotiation, Qi handover and idle draw under the same conditions on both kernels.
 
+### Pixel 7 Pro trial on 2026-12-21
+
+Pocketboot selected a separate toplevel once with generation 104's userspace
+inputs. Generation 104 remained the default. The running GNU build ID
+`ad765584ad8a0c14426b130fcee3045fdf762a1d` matched the kernel built from
+`42f47054e7`. The initial 7.4 boot had no USB data link. Linux 7.4 uses
+`n_phy_cfg` both to register PHYs and to validate DT indices. The GS201
+table had a zero count, so both lookups warned in `exynos5_usbdrd_phy_xlate`.
+Setting the array count restored USB with the same DTB.
+
+The panel woke at 120 Hz and returned to 60 Hz without flip timeouts.
+One 12-second s2idle test with charging explicitly inhibited woke on the
+S2MPG12 parent IRQ 105. The RTC interrupt count advanced once and the
+power key count stayed at zero. USB re-enumerated at 10 Gbit/s, a 32 MiB
+SSH round trip matched by SHA-256, Wi-Fi SSH worked and PD reported 5 V / 3 A.
+The parent recorded one unhandled interrupt after resume. Check the IRQ
+counts before repeating the test. On an earlier 7.3.8 boot, IRQ 105 had
+already logged “nobody cared” before the RTC wake failed. Power woke that
+session and USB returned at 480 Mbit/s without a cable change.
+
+One minute with the panel asleep, USB at 10 Gbit/s and Wi-Fi connected
+gave 623 mW on 7.3.8 and 644 mW on 7.4 across 24 ODPM channels. These
+single windows measure rail sums. Battery draw, deep sleep, Qi handover
+and repeated RTC wake reliability still need separate tests.
+
 ## Everyday commands (from ~/cheetah_dev)
 
 - `ssh cheetah` (NixOS) / `ssh cheetah-rescue` (initramfs rescue shell); serial console on `/dev/ttyACM0`.
