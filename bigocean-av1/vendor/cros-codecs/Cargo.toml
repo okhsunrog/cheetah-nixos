@@ -1,0 +1,10 @@
+[package]
+name = "cros-codecs"
+version = "0.0.6"
+edition = "2021"
+license = "BSD-3-Clause"
+description = "AV1 parser of cros-codecs, reduced and fixed"
+repository = "https://github.com/chromeos/cros-codecs"
+
+[dependencies]
+log = "0.4.35"
