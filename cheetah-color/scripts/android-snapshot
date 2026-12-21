@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Capture the active GS201 color path. Output is one private, local file.
+set -euo pipefail
+umask 077
+if [[ $# != 2 || -e $2 ]]; then
+    echo "Usage: $0 ADB_SERIAL NEW_FILE" >&2
+    exit 2
+fi
+adbdev=(adb -s "$1")
+[[ $("${adbdev[@]}" shell -T getprop ro.product.device) == cheetah ]] || exit 1
+out=$(mktemp "$2.XXXXXX")
+trap 'rm -f "$out"' EXIT
+"${adbdev[@]}" shell -T 'su -c "/data/adb/ksu/bin/busybox unshare -m --propagation private sh"' > "$out" <<'SH'
+set -eu
+test "$(id -u)" = 0
+# Keep the mount local to this process, even on a production Android build.
+if ! grep -q ' /sys/kernel/debug debugfs ' /proc/mounts; then
+    mount -t debugfs -o ro,nosuid,nodev,noexec debugfs /sys/kernel/debug
+fi
+cd /sys/kernel/debug/dri/0
+metadata() {
+    echo "build=$(getprop ro.build.id)"
+    echo "brightness=$(cat /sys/class/backlight/panel0-backlight/actual_brightness)"
+    dumpsys SurfaceFlinger | grep -E 'Current color mode:|colorMode=.*renderIntent=|displayBrightnessNits=.*sdrWhitePointNits='
+    dumpsys display | grep -E '^ *(mHdrBrightnessEnabled|mHdrBrightnessBoostLevel|mIsHdrLayerPresent|mSdrScreenBrightness|mScreenBrightness|mMaxDesiredHdrRatio)='
+    dumpsys color_display | grep -A2 '^Night display:'
+}
+metadata
+# Self-refresh can make dump_show return a successful empty read. Don't
+# combine individual blocks from different attempts or wake an idle panel.
+planes=$(awk '/^plane\[/ {p=$2} /crtc=exynos-crtc-0$/ && p ~ /^plane-[0-5]$/ {print p; p=""} /^crtc\[/ {exit}' state)
+for block in gamma_matrix degamma linear_matrix cgc regamma cgc_dither disp_dither; do
+    echo "=== $block"
+    cat "crtc-0/dqe/$block/dump"
+done
+for plane in $planes; do
+    for block in eotf gammut oetf tone_mapping; do
+        file="$plane/hdr/$block/dump"
+        if test -r "$file"; then
+            echo "=== $plane/$block"
+            cat "$file"
+        fi
+    done
+done
+echo '=== end'
+metadata
+SH
+awk '/^=== / { if (pending) exit 1; pending=($2!="end"); n++; next }
+     / (DQE|HDR): / {pending=0}
+     END {if (pending || n<8) exit 1}' "$out" || {
+    echo "Empty dump. Keep the display animating through the whole capture and retry." >&2
+    exit 1
+}
+ln "$out" "$2"
