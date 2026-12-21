@@ -10,21 +10,21 @@
     };
     # Omamobile and Cheetah changes rebased on the upstream v7.4 tag.
     linux-cheetah-74 = {
-      url = "git+file:///home/okhsunrog/cheetah_dev/upstream/linux-omamobile?ref=cheetah-7.4&shallow=1";
+      url = "git+https://github.com/okhsunrog/linux-cheetah?ref=cheetah-7.4&shallow=1";
       flake = false;
     };
     # Sources of the modules in kmods/list.nix at a newer commit of the branch, exported by
     # tools/kmods-pack.sh (which also updates this lock), rebuilt against kernel74.
     linux-cheetah-mods = {
-      url = "path:/home/okhsunrog/cheetah_dev/kernel/kmods-src";
+      url = "git+https://github.com/okhsunrog/linux-cheetah?ref=cheetah-7.4&shallow=1";
       flake = false;
     };
     # Boot menu in the initramfs: NixOS generations, kexec into other kernels.
     pocketboot = {
-      url = "git+file:///home/okhsunrog/code/rust/pocketboot";
+      url = "github:okhsunrog/pocketboot";
       flake = false;
     };
-    cheetah-shell.url = "git+file:///home/okhsunrog/cheetah_dev/cheetah-shell";
+    cheetah-shell.url = "github:okhsunrog/cheetah-shell";
     # The KM003C meter app (pkgs/km003c-slint.nix).
     km003c-rs = {
       url = "github:okhsunrog/km003c-rs";

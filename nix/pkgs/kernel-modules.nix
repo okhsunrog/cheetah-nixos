@@ -1,5 +1,6 @@
 # In-tree drivers rebuilt out of tree against the installed kernel, from a newer commit of the
-# kernel branch (src: the dirs tools/kmods-pack.sh exports, with a REV file). A driver fix
+# kernel branch (src: the kernel tree at that commit, or the dirs tools/kmods-pack.sh exports
+# with a REV file). A driver fix
 # reaches the phone in a couple of minutes, without rebuilding the kernel (which stays at its
 # own pinned input) or rewriting the boot partitions.
 # Installed under updates/, which depmod prefers over the kernel's own copy.
@@ -20,7 +21,7 @@ let
 in
 stdenv.mkDerivation {
   pname = "cheetah-kernel-modules";
-  version = "${kernel.version}-${builtins.substring 0 10 (builtins.readFile "${src}/REV")}";
+  version = "${kernel.version}-${builtins.substring 0 10 (src.rev or (builtins.readFile "${src}/REV"))}";
   inherit src;
   nativeBuildInputs = kernel.moduleBuildDependencies;
   dontConfigure = true;

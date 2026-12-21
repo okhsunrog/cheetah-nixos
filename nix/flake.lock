@@ -33,15 +33,15 @@
       "locked": {
         "lastModified": 1797234315,
         "narHash": "sha256-tWZeQ/9ISKN7qj14YN/lMzsFAqG5BFNwzuCpBSo6CdA=",
-        "ref": "refs/heads/main",
+        "owner": "okhsunrog",
+        "repo": "cheetah-shell",
         "rev": "79299ac545bc131437a050d9b5df2c90f8bbf85b",
-        "revCount": 67,
-        "type": "git",
-        "url": "file:///home/okhsunrog/cheetah_dev/cheetah-shell"
+        "type": "github"
       },
       "original": {
-        "type": "git",
-        "url": "file:///home/okhsunrog/cheetah_dev/cheetah-shell"
+        "owner": "okhsunrog",
+        "repo": "cheetah-shell",
+        "type": "github"
       }
     },
     "crane": {
@@ -129,26 +129,31 @@
         "rev": "42f47054e7a03a02f7b0ad0a333adf09bda0fa4e",
         "shallow": true,
         "type": "git",
-        "url": "file:///home/okhsunrog/cheetah_dev/upstream/linux-omamobile"
+        "url": "https://github.com/okhsunrog/linux-cheetah"
       },
       "original": {
         "ref": "cheetah-7.4",
         "shallow": true,
         "type": "git",
-        "url": "file:///home/okhsunrog/cheetah_dev/upstream/linux-omamobile"
+        "url": "https://github.com/okhsunrog/linux-cheetah"
       }
     },
     "linux-cheetah-mods": {
       "flake": false,
       "locked": {
-        "lastModified": 1797233646,
-        "narHash": "sha256-qaU5xFN8o/4C8H4q9SOB54g5J0ONJQLZulcggXaIEEk=",
-        "path": "/home/okhsunrog/cheetah_dev/kernel/kmods-src",
-        "type": "path"
+        "lastModified": 1797855489,
+        "narHash": "sha256-l+Qq1Tm+sH+6zgGll+ohKx76/Ftq1cVTGOEj66HgQO8=",
+        "ref": "cheetah-7.4",
+        "rev": "42f47054e7a03a02f7b0ad0a333adf09bda0fa4e",
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/okhsunrog/linux-cheetah"
       },
       "original": {
-        "path": "/home/okhsunrog/cheetah_dev/kernel/kmods-src",
-        "type": "path"
+        "ref": "cheetah-7.4",
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/okhsunrog/linux-cheetah"
       }
     },
     "nixpkgs": {
@@ -205,15 +210,15 @@
       "locked": {
         "lastModified": 1797236743,
         "narHash": "sha256-jdwqjwO3YFSnVzdUWdHJFvH5SWnDn1onEAaZo0ani2I=",
-        "ref": "refs/heads/main",
+        "owner": "okhsunrog",
+        "repo": "pocketboot",
         "rev": "81a68023fc2242031f2dc6c5e1f98f7228094826",
-        "revCount": 13,
-        "type": "git",
-        "url": "file:///home/okhsunrog/code/rust/pocketboot"
+        "type": "github"
       },
       "original": {
-        "type": "git",
-        "url": "file:///home/okhsunrog/code/rust/pocketboot"
+        "owner": "okhsunrog",
+        "repo": "pocketboot",
+        "type": "github"
       }
     },
     "root": {
