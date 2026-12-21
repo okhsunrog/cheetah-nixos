@@ -13,13 +13,23 @@ This is a dated snapshot. Recheck the device before a new experiment.
 | What changed and what remains open? | [Power roadmap](docs/gs201-power-roadmap.md) and [dated log](notes/NOTES.md) |
 | Why does frequency scaling cost CPU time? | [DVFS evidence and experiment plan](docs/gs201-dvfs.md) |
 | What did the charger and phone measure? | [Qi, wired PD and cable discovery](docs/gs201-charging.md) · [interactive comparison](docs/measurements/2026-12-14/qi-comparison.html) |
-| How do I control charging and power profiles? | [Battery settings and D-Bus](cheetah-shell/docs/battery.md) |
+| How do I control charging and power profiles? | [Battery settings and D-Bus](https://github.com/okhsunrog/cheetah-shell/blob/main/docs/battery.md) |
 | Which components boot and how do I check them? | [NixOS board guide](nix/README.md) · [system sleep](nix/pkgs/cheetah-sleep/README.md) |
 | How does our compositor compare with Catacomb? | [Source comparison and experiments](docs/catacomb-comparison.md) |
 
+## Repositories
+
+| Repository | What |
+|---|---|
+| [cheetah-nixos](https://github.com/okhsunrog/cheetah-nixos) | This one: the NixOS flake, scripts, notes and documentation |
+| [linux-cheetah](https://github.com/okhsunrog/linux-cheetah) | The kernel: Omamobile and Cheetah changes on Linux 7.4 (`cheetah-7.4`) and 7.3.8 (`cheetah-7.3.8`) |
+| [cheetah-shell](https://github.com/okhsunrog/cheetah-shell) | Wayland compositor, Settings and cheetah-powerd |
+| [pocketboot](https://github.com/okhsunrog/pocketboot) | Boot menu in the initramfs |
+| [km003c-rs](https://github.com/okhsunrog/km003c-rs) | ChargerLAB KM003C meter app |
+
 ## Workspace
 
-The workspace root is outside Git. The NixOS flake, shell and kernel worktree have separate histories. Run Git commands in the relevant checkout.
+Only the directories listed in `.gitignore` are part of this repository. The rest of the workspace (checkouts of the other repositories, factory images, backups, build outputs) stays local. Run Git commands in the relevant checkout.
 
 | Dir | What |
 |---|---|
