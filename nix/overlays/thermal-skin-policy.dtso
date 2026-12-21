@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: MIT
+/*
+ * Thermal stage T3: throttle on the skin estimate (thermal-virtual-skin),
+ * with stock's thresholds (vendor/etc/thermal_info_config.json, CP4A).
+ * After thermal-ntc-test and thermal-virtual-skin in cheetah.boot.dtbOverlays.
+ *
+ * virtual-skin (stock VIRTUAL-SKIN 39/43/45/46.5/52 C), CPUs and GPU:
+ *   39 C   turbo off (mid 2348 and big 2850 MHz levels)
+ *   43 C   CPUs step down to 738/696/984 MHz floors, GPU down a few levels
+ *   46.5 C those floors as a ceiling, GPU at half its levels
+ *   52 C   the lowest CPU and GPU levels
+ * virtual-skin-charge (stock VIRTUAL-SKIN-CHARGE 41/45/47 C), the charger
+ * (MAX77759, 27 levels: 0 none, 1-25 a current cap, 26 charging off):
+ *   41 C levels 1-18, 45 C levels 19-25, 47 C off.
+ *
+ * Hard limits stay elsewhere: quiet-thermal's 57 C critical, the ADC's 59 C
+ * shutdown, the SoC zones' own trips, the charger's battery bands. A
+ * "performance" mode disables the virtual-skin zone from userspace
+ * (the zone's sysfs mode file); the charging zone stays on.
+ *
+ * Uses the base DTB's labels for the CPUs, the GPU and the PMIC
+ * (__symbols__: gs201-cheetah.dtb is built with -@).
+ */
+/dts-v1/;
+/plugin/;
+
+&max77759_pmic {
+	#cooling-cells = <2>;
+};
+
+&{/thermal-zones/virtual-skin} {
+	polling-delay-passive = <5000>;
+	polling-delay = <10000>;
+
+	trips {
+		skin_turbo: skin-turbo {
+			temperature = <39000>;
+			hysteresis = <1500>;
+			type = "passive";
+		};
+
+		skin_throttle: skin-throttle {
+			temperature = <43000>;
+			hysteresis = <2000>;
+			type = "passive";
+		};
+
+		skin_ceiling: skin-ceiling {
+			temperature = <46500>;
+			hysteresis = <1500>;
+			type = "passive";
+		};
+
+		skin_lowest: skin-lowest {
+			temperature = <52000>;
+			hysteresis = <2000>;
+			type = "passive";
+		};
+	};
+
+	cooling-maps {
+		map-turbo {
+			trip = <&skin_turbo>;
+			cooling-device = <&cpu4 3 3>, <&cpu5 3 3>,
+					 <&cpu6 6 6>, <&cpu7 6 6>;
+		};
+
+		map-throttle {
+			trip = <&skin_throttle>;
+			cooling-device = <&cpu0 1 8>, <&cpu1 1 8>,
+					 <&cpu2 1 8>, <&cpu3 1 8>,
+					 <&cpu4 3 12>, <&cpu5 3 12>,
+					 <&cpu6 6 15>, <&cpu7 6 15>,
+					 <&gpu 1 4>;
+		};
+
+		map-ceiling {
+			trip = <&skin_ceiling>;
+			cooling-device = <&cpu0 8 8>, <&cpu1 8 8>,
+					 <&cpu2 8 8>, <&cpu3 8 8>,
+					 <&cpu4 12 12>, <&cpu5 12 12>,
+					 <&cpu6 15 15>, <&cpu7 15 15>,
+					 <&gpu 6 6>;
+		};
+
+		map-lowest {
+			trip = <&skin_lowest>;
+			cooling-device = <&cpu0 10 10>, <&cpu1 10 10>,
+					 <&cpu2 10 10>, <&cpu3 10 10>,
+					 <&cpu4 14 14>, <&cpu5 14 14>,
+					 <&cpu6 17 17>, <&cpu7 17 17>,
+					 <&gpu 11 11>;
+		};
+	};
+};
+
+&{/thermal-zones/virtual-skin-charge} {
+	polling-delay-passive = <5000>;
+	polling-delay = <10000>;
+
+	trips {
+		chg_limit: charge-limit {
+			temperature = <41000>;
+			hysteresis = <2000>;
+			type = "passive";
+		};
+
+		chg_main: charge-main {
+			temperature = <45000>;
+			hysteresis = <2000>;
+			type = "passive";
+		};
+
+		chg_off: charge-off {
+			temperature = <47000>;
+			hysteresis = <2000>;
+			type = "passive";
+		};
+	};
+
+	cooling-maps {
+		map-limit {
+			trip = <&chg_limit>;
+			cooling-device = <&max77759_pmic 1 18>;
+		};
+
+		map-main {
+			trip = <&chg_main>;
+			cooling-device = <&max77759_pmic 19 25>;
+		};
+
+		map-off {
+			trip = <&chg_off>;
+			cooling-device = <&max77759_pmic 26 26>;
+		};
+	};
+};

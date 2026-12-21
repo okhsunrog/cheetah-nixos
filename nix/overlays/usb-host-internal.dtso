@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: MIT
+/*
+ * USB host, stage 2 (docs/usb-host-research.md, usb-host-implementation.md):
+ * VBUS from the MAX77759 charger's own reverse boost (CHG_CNFG_00 mode 0x0A,
+ * the chgin-otg regulator of max77759_charger), not stock's external boost
+ * (stage 3). Needs max77759_charger from the usb-host branch (boost from a
+ * charging mode, off on shutdown, OTG current limit).
+ *
+ * The connector becomes dual role as stock: try-sink, so a laptop, a
+ * charger or a dual-role power bank keeps the phone a sink and device; the
+ * stock source PDO, 5 V / 900 mA (PDO_FIXED(5000, 900, SUSPEND | USB_COMM |
+ * DATA_SWAP | DUAL_ROLE); plain dtc, no cpp: the raw value), Type-C default
+ * current on CC (typec-power-opmode stays "default"). No FRS.
+ *
+ * Boot still ends as a sink: a udev rule writes port_type "sink" when
+ * typec port0 appears; host only on demand with
+ *   echo source > /sys/class/typec/port0/port_type   (or dual)
+ * Without that rule the port is a DRP from boot and a plugged-in device gets
+ * VBUS and the host role by itself.
+ */
+/dts-v1/;
+/plugin/;
+
+&{/soc@0/usi@10d600c0/i2c@10d60000/pmic@66} {
+	host_chgin_otg: chgin-otg-regulator {
+		regulator-name = "chgin-otg";
+	};
+};
+
+&{/soc@0/usi@10d600c0/i2c@10d60000/usb-typec@25} {
+	vbus-supply = <&host_chgin_otg>;
+};
+
+&{/soc@0/usi@10d600c0/i2c@10d60000/usb-typec@25/connector} {
+	power-role = "dual";
+	try-power-role = "sink";
+	source-pdos = <0x3601905a>;
+};

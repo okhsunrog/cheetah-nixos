@@ -1,0 +1,14 @@
+{
+  "name": "Google Pixel 7 Pro",
+  "x-res": 1440,
+  "y-res": 3120,
+  "border-radius": 120,
+  "width": 71,
+  "height": 155,
+  "cutouts": [
+    {
+      "name": "camera",
+      "path": "M 677 72 a 43 43 0 1 0 86 0 a 43 43 0 1 0 -86 0 Z"
+    }
+  ]
+}

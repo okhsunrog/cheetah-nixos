@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: MIT
+/*
+ * Wi-Fi idle power (docs/wifi-power.md): PCIe L1 PM Substates on the
+ * BCM4389 link (pcie_1, GEN4A_1 in HSI2).
+ *
+ * supports-clkreq tells pcie-gs201 that CLKREQ# is wired between the root
+ * port and the Wi-Fi chip (gph2-1 in its CLKREQ function, already in
+ * pcie_1's pinctrl-0; stock has use-l1ss = "true" on this controller).
+ * With it the root port advertises L1.1/L1.2 (commit 21c80b228d) and,
+ * with the wifi-power branch, the driver enables them and programs the
+ * endpoint's LTR max latency once the link is up.
+ *
+ * Off switches, without removing the overlay: the module parameter
+ * pcie_gs201.l1ss=0 (no L1 substates at all), or at runtime
+ *   echo 0 > /sys/bus/pci/devices/0000:01:00.0/link/l1_2_aspm
+ *   echo 0 > /sys/bus/pci/devices/0000:01:00.0/link/l1_1_aspm
+ * Adding aspm-no-l1ss; to &pcie_1 would also keep the PCI core off them.
+ *
+ * Plain dtc, labels from the base DTB's __symbols__.
+ */
+/dts-v1/;
+/plugin/;
+
+&pcie_1 {
+	supports-clkreq;
+};

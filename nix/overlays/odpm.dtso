@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: MIT
+/*
+ * ODPM: the power meters of the S2MPG12 main PMIC (pmic-1) and the S2MPG13
+ * sub-PMIC (pmic-2), 24 channels as stock's live device tree has them on
+ * cheetah (the same map, shunts and order as panther, PR #278). The driver
+ * is drivers/hwmon/s2mpg12-meter.c (kernel branch odpm): two hwmon devices,
+ * s2mpg12 and s2mpg13, with power*_average (uW), energy*_input (uJ) and
+ * the labels below. Read with tools/odpm.py.
+ *
+ * Needs a kernel whose sec-acpm/sec-common have the meter regmaps and
+ * cells (built in: the odpm branch). Without them nothing binds and nothing
+ * changes. pmic-2 is also enabled by thermal-ntc-test; it is enabled here
+ * too so this overlay works alone. The meter registers are separate from
+ * the regulators: nothing here switches or sets a rail.
+ *
+ * Channel 0 of pmic-1 is VSYS_PWR_MMWAVE as on stock, which reads ~0 on
+ * this sub-6 phone (GP4BC); samsung,source = <0x09> (S9M_LLDO3) would put
+ * it to use, at the cost of the 1:1 comparison with Android's dumpsys.
+ *
+ * Applied to gs201-cheetah.dtb with fdtoverlay, after thermal-ntc-test and
+ * thermal-virtual-skin. Targets are paths; no labels. Plain dtc, no cpp.
+ */
+/dts-v1/;
+/plugin/;
+
+&{/firmware/power-management/pmic-1} {
+	power-meter {
+		compatible = "samsung,s2mpg12-meter";
+		#address-cells = <1>;
+		#size-cells = <0>;
+		status = "okay";
+
+		channel@0 {	/* VSEN_C1, 10 mOhm; reads ~0 on this sub-6 phone */
+			reg = <0>;
+			samsung,source = <0x5c>;
+			label = "VSYS_PWR_MMWAVE";
+			shunt-resistor-micro-ohms = <10000>;
+		};
+
+		channel@1 {	/* VSEN_C2, 5 mOhm */
+			reg = <1>;
+			samsung,source = <0x5d>;
+			label = "VSYS_PWR_MODEM";
+			shunt-resistor-micro-ohms = <5000>;
+		};
+
+		channel@2 {	/* VSEN_C3, 5 mOhm */
+			reg = <2>;
+			samsung,source = <0x5e>;
+			label = "VSYS_PWR_RFFE";
+			shunt-resistor-micro-ohms = <5000>;
+		};
+
+		channel@3 {	/* BUCK1M */
+			reg = <3>;
+			samsung,source = <0x01>;
+			label = "S1M_VDD_MIF";
+		};
+
+		channel@4 {	/* BUCK2M */
+			reg = <4>;
+			samsung,source = <0x02>;
+			label = "S2M_VDD_CPUCL2";
+		};
+
+		channel@5 {	/* BUCK3M */
+			reg = <5>;
+			samsung,source = <0x03>;
+			label = "S3M_VDD_CPUCL1";
+		};
+
+		channel@6 {	/* BUCK4M */
+			reg = <6>;
+			samsung,source = <0x04>;
+			label = "S4M_VDD_CPUCL0";
+		};
+
+		channel@7 {	/* BUCK5M */
+			reg = <7>;
+			samsung,source = <0x05>;
+			label = "S5M_VDD_INT";
+		};
+
+		channel@8 {	/* BUCK8M */
+			reg = <8>;
+			samsung,source = <0x08>;
+			label = "S8M_LLDO2";
+		};
+
+		channel@9 {	/* LDO15M */
+			reg = <9>;
+			samsung,source = <0x2f>;
+			label = "L15M_VDD_SLC_M";
+		};
+
+		channel@a {	/* BUCK10M */
+			reg = <10>;
+			samsung,source = <0x0a>;
+			label = "S10M_VDD_TPU";
+		};
+
+		channel@b {	/* BUCK6M */
+			reg = <11>;
+			samsung,source = <0x06>;
+			label = "S6M_LLDO1";
+		};
+	};
+};
+
+&{/firmware/power-management/pmic-2} {
+	status = "okay";
+
+	power-meter {
+		compatible = "samsung,s2mpg13-meter";
+		#address-cells = <1>;
+		#size-cells = <0>;
+		status = "okay";
+
+		channel@0 {	/* VSEN_C4, 10 mOhm */
+			reg = <0>;
+			samsung,source = <0x5c>;
+			label = "VSYS_PWR_DISPLAY";
+			shunt-resistor-micro-ohms = <10000>;
+		};
+
+		channel@1 {	/* VSEN_C5, 10 mOhm */
+			reg = <1>;
+			samsung,source = <0x5d>;
+			label = "VSYS_PWR_WLAN_BT";
+			shunt-resistor-micro-ohms = <10000>;
+		};
+
+		channel@2 {	/* LDO9S */
+			reg = <2>;
+			samsung,source = <0x29>;
+			label = "L9S_GNSS_CORE";
+		};
+
+		channel@3 {	/* BUCK1S */
+			reg = <3>;
+			samsung,source = <0x01>;
+			label = "S1S_VDD_CAM";
+		};
+
+		channel@4 {	/* BUCK2S */
+			reg = <4>;
+			samsung,source = <0x02>;
+			label = "S2S_VDD_G3D";
+		};
+
+		channel@5 {	/* BUCK4S */
+			reg = <5>;
+			samsung,source = <0x04>;
+			label = "S4S_VDD2H_MEM";
+		};
+
+		channel@6 {	/* BUCK5S */
+			reg = <6>;
+			samsung,source = <0x05>;
+			label = "S5S_VDDQ_MEM";
+		};
+
+		channel@7 {	/* BUCK8S */
+			reg = <7>;
+			samsung,source = <0x08>;
+			label = "S8S_VDD_G3D_L2";
+		};
+
+		channel@8 {	/* BUCK9S */
+			reg = <8>;
+			samsung,source = <0x09>;
+			label = "S9S_VDD_AOC";
+		};
+
+		channel@9 {	/* LDO7S */
+			reg = <9>;
+			samsung,source = <0x27>;
+			label = "L7S_SENSORS";
+		};
+
+		channel@a {	/* LDO14S */
+			reg = <10>;
+			samsung,source = <0x2e>;
+			label = "L14S_ALIVE";
+		};
+
+		channel@b {	/* LDO2S */
+			reg = <11>;
+			samsung,source = <0x22>;
+			label = "L2S_PLL_MIPI_UFS";
+		};
+	};
+};

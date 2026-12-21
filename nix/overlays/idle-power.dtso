@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: MIT
+/*
+ * Idle power, step 1 (docs/idle-power-research.md, idle-power-implementation.md):
+ * memory interface DVFS. Enables gs201-mif-devfreq on &mif and extends its
+ * operating points below 1352 MHz with the ECT's lower MIF levels (stock's
+ * devfreq_mif freq_info minimum is 421 MHz and its idle 421-546 MHz).
+ *
+ * INT stays at its boot level, 533 MHz, at or above what stock's
+ * mif_int_map pairs with any of these levels (546 MHz -> 100, 1014 -> 155,
+ * 1352 -> 200, 2028 -> 332 MHz), so no INT scaling is needed for them.
+ *
+ * Needs gs-decon from the idle-power branch: it floors MIF at 1352 MHz
+ * whenever frames go out, at 60 Hz as well; the levels below that only
+ * work while the display sends nothing (frames on change). The OPP core
+ * keeps the table sorted, so the order here does not matter.
+ *
+ * A/B at runtime without this overlay's levels:
+ *   echo 1352000000 > /sys/class/devfreq/memory-controller/min_freq
+ */
+/dts-v1/;
+/plugin/;
+
+&mif_opp_table {
+	opp-421000000 {
+		opp-hz = /bits/ 64 <421000000>;
+		/* Match the CP4A suspend floor when the governor stops. */
+		opp-suspend;
+	};
+
+	opp-546000000 {
+		opp-hz = /bits/ 64 <546000000>;
+	};
+
+	opp-676000000 {
+		opp-hz = /bits/ 64 <676000000>;
+	};
+
+	opp-845000000 {
+		opp-hz = /bits/ 64 <845000000>;
+	};
+
+	opp-1014000000 {
+		opp-hz = /bits/ 64 <1014000000>;
+	};
+};
+
+&mif {
+	status = "okay";
+};

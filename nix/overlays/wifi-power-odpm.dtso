@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: MIT
+/*
+ * Test only (docs/wifi-power.md, test W1): put the two always-on PCIe
+ * supplies of the Wi-Fi link on the S2MPG13 meter. This displaces the
+ * GNSS core and S1S_VDD_CAM. The latter still measures about 58 mW on
+ * the idle Home screen with the camera sensor PMIC disabled. Do not
+ * compare the resulting total directly to stock. The replacement channels
+ * are LDO3S and LDO18S (L3S_PCIE1 and L18S_PCIE1 on Android).
+ *
+ * ODPM source codes: LDOnS = 0x20 + n (LDO9S is 0x29 in odpm.dtso).
+ * Apply after odpm: cheetah.boot.dtbOverlays = [ ... "odpm" "wifi-power-odpm" ];
+ * Remove it after the test to get stock's channel map back.
+ */
+/dts-v1/;
+/plugin/;
+
+&{/firmware/power-management/pmic-2/power-meter/channel@2} {
+	samsung,source = <0x23>;
+	label = "L3S_PCIE1";
+};
+
+&{/firmware/power-management/pmic-2/power-meter/channel@3} {
+	samsung,source = <0x32>;
+	label = "L18S_PCIE1";
+};

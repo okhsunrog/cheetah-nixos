@@ -1,0 +1,29 @@
+From: cheetah <cheetah@localhost>
+Subject: [PATCH] avcodec/v4l2_buffers: pass timestamps through when no time base is set
+
+With neither pkt_timebase nor time_base set (Firefox's V4L2 decoder sets
+neither), v4l2_get_pts() rescales into 0/1 and every decoded frame gets
+AV_NOPTS_VALUE, so Firefox drops all of them. Store and return the pts
+unchanged (1/1000000, the V4L2 timestamp unit) in that case; with a time
+base set nothing changes.
+---
+diff --git a/libavcodec/v4l2_buffers.c b/libavcodec/v4l2_buffers.c
+index af72a42..dc9b10d 100644
+--- a/libavcodec/v4l2_buffers.c
++++ b/libavcodec/v4l2_buffers.c
+@@ -59,9 +59,13 @@ static inline AVRational v4l2_get_timebase(V4L2Buffer *avbuf)
+ {
+     V4L2m2mContext *s = buf_to_m2mctx(avbuf);
+ 
+-    if (s->avctx->pkt_timebase.num)
++    if (s->avctx->pkt_timebase.num && s->avctx->pkt_timebase.den)
+         return s->avctx->pkt_timebase;
+-    return s->avctx->time_base;
++    if (s->avctx->time_base.num && s->avctx->time_base.den)
++        return s->avctx->time_base;
++    /* no time base set (Firefox sets neither): pass the timestamps through
++     * unchanged instead of turning every pts into AV_NOPTS_VALUE */
++    return v4l2_timebase;
+ }
+ 
+ static inline void v4l2_set_pts(V4L2Buffer *out, int64_t pts)

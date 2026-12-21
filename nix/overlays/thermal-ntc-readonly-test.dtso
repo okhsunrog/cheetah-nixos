@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: MIT
+/*
+ * Thermal bring-up, stage T2a: the S2MPG13 sub-PMIC (pmic-2) on with its
+ * NTC ADC, the seven board thermistors as generic-adc-thermal sensors (not
+ * channel 6, batt-side: not fitted on cheetah, it reads 4093 of 4095, and
+ * stock has no batt_side sensor), and one report-only thermal zone each, without any shutdown: no critical
+ * trip, and the ADC programs no over-temperature fault threshold, so a
+ * wrong reading cannot turn the phone off. For checking the readings
+ * first; stage T2b (thermal-ntc-test) adds both. Needs a kernel with
+ * s2mpg13-adc (cheetah-7.3.8-thermal).
+ *
+ * Applied to gs201-cheetah.dtb with fdtoverlay, after the usual overlays.
+ * Targets are paths; the only labels are its own. Plain dtc, no cpp.
+ */
+/dts-v1/;
+/plugin/;
+
+&{/firmware/power-management/pmic-2} {
+	status = "okay";
+
+	s2mpg13_adc: adc {
+		compatible = "samsung,s2mpg13-adc";
+		#io-channel-cells = <1>;
+	};
+};
+
+&{/} {
+	neutral_ntc: thermal-sensor-neutral {
+		compatible = "generic-adc-thermal";
+		#thermal-sensor-cells = <0>;
+		io-channels = <&s2mpg13_adc 0>;
+		io-channel-names = "sensor-channel";
+		temperature-lookup-table = <(-26428) 0xf8d (-21922) 0xf6a (-15958) 0xf29 (-11060) 0xee4
+				(-6890) 0xe9d (-2264) 0xe3f 2961 0xdbf 7818 0xd33
+				12525 0xc97 16945 0xbf5 21623 0xb3a 27431 0xa42
+				40631 0x7f1 44960 0x734 49757 0x66b 54854 0x5a3
+				59898 0x4ee 65076 0x446 65779 0x43a 65856 0x430
+				69654 0x3c3 69873 0x3bd 74910 0x33b 80691 0x2bb
+				85844 0x259 90915 0x206 94873 0x1ce 99720 0x191
+				104216 0x160 109531 0x12e 116445 0x0f9 121600 0x0d7
+				131839 0x09f>;
+	};
+
+	quiet_ntc: thermal-sensor-quiet {
+		compatible = "generic-adc-thermal";
+		#thermal-sensor-cells = <0>;
+		io-channels = <&s2mpg13_adc 1>;
+		io-channel-names = "sensor-channel";
+		temperature-lookup-table = <(-26428) 0xf8d (-21922) 0xf6a (-15958) 0xf29 (-11060) 0xee4
+				(-6890) 0xe9d (-2264) 0xe3f 2961 0xdbf 7818 0xd33
+				12525 0xc97 16945 0xbf5 21623 0xb3a 27431 0xa42
+				40631 0x7f1 44960 0x734 49757 0x66b 54854 0x5a3
+				59898 0x4ee 65076 0x446 65779 0x43a 65856 0x430
+				69654 0x3c3 69873 0x3bd 74910 0x33b 80691 0x2bb
+				85844 0x259 90915 0x206 94873 0x1ce 99720 0x191
+				104216 0x160 109531 0x12e 116445 0x0f9 121600 0x0d7
+				131839 0x09f>;
+	};
+
+	qi_ntc: thermal-sensor-qi {
+		compatible = "generic-adc-thermal";
+		#thermal-sensor-cells = <0>;
+		io-channels = <&s2mpg13_adc 2>;
+		io-channel-names = "sensor-channel";
+		temperature-lookup-table = <(-26428) 0xf8d (-21922) 0xf6a (-15958) 0xf29 (-11060) 0xee4
+				(-6890) 0xe9d (-2264) 0xe3f 2961 0xdbf 7818 0xd33
+				12525 0xc97 16945 0xbf5 21623 0xb3a 27431 0xa42
+				40631 0x7f1 44960 0x734 49757 0x66b 54854 0x5a3
+				59898 0x4ee 65076 0x446 65779 0x43a 65856 0x430
+				69654 0x3c3 69873 0x3bd 74910 0x33b 80691 0x2bb
+				85844 0x259 90915 0x206 94873 0x1ce 99720 0x191
+				104216 0x160 109531 0x12e 116445 0x0f9 121600 0x0d7
+				131839 0x09f>;
+	};
+
+	usb_pwr_ntc: thermal-sensor-usb-pwr {
+		compatible = "generic-adc-thermal";
+		#thermal-sensor-cells = <0>;
+		io-channels = <&s2mpg13_adc 3>;
+		io-channel-names = "sensor-channel";
+		temperature-lookup-table = <(-26428) 0xf8d (-21922) 0xf6a (-15958) 0xf29 (-11060) 0xee4
+				(-6890) 0xe9d (-2264) 0xe3f 2961 0xdbf 7818 0xd33
+				12525 0xc97 16945 0xbf5 21623 0xb3a 27431 0xa42
+				40631 0x7f1 44960 0x734 49757 0x66b 54854 0x5a3
+				59898 0x4ee 65076 0x446 65779 0x43a 65856 0x430
+				69654 0x3c3 69873 0x3bd 74910 0x33b 80691 0x2bb
+				85844 0x259 90915 0x206 94873 0x1ce 99720 0x191
+				104216 0x160 109531 0x12e 116445 0x0f9 121600 0x0d7
+				131839 0x09f>;
+	};
+
+	usb_pwr2_ntc: thermal-sensor-usb-pwr2 {
+		compatible = "generic-adc-thermal";
+		#thermal-sensor-cells = <0>;
+		io-channels = <&s2mpg13_adc 4>;
+		io-channel-names = "sensor-channel";
+		temperature-lookup-table = <(-26428) 0xf8d (-21922) 0xf6a (-15958) 0xf29 (-11060) 0xee4
+				(-6890) 0xe9d (-2264) 0xe3f 2961 0xdbf 7818 0xd33
+				12525 0xc97 16945 0xbf5 21623 0xb3a 27431 0xa42
+				40631 0x7f1 44960 0x734 49757 0x66b 54854 0x5a3
+				59898 0x4ee 65076 0x446 65779 0x43a 65856 0x430
+				69654 0x3c3 69873 0x3bd 74910 0x33b 80691 0x2bb
+				85844 0x259 90915 0x206 94873 0x1ce 99720 0x191
+				104216 0x160 109531 0x12e 116445 0x0f9 121600 0x0d7
+				131839 0x09f>;
+	};
+
+	disp_ntc: thermal-sensor-disp {
+		compatible = "generic-adc-thermal";
+		#thermal-sensor-cells = <0>;
+		io-channels = <&s2mpg13_adc 5>;
+		io-channel-names = "sensor-channel";
+		temperature-lookup-table = <(-26428) 0xf8d (-21922) 0xf6a (-15958) 0xf29 (-11060) 0xee4
+				(-6890) 0xe9d (-2264) 0xe3f 2961 0xdbf 7818 0xd33
+				12525 0xc97 16945 0xbf5 21623 0xb3a 27431 0xa42
+				40631 0x7f1 44960 0x734 49757 0x66b 54854 0x5a3
+				59898 0x4ee 65076 0x446 65779 0x43a 65856 0x430
+				69654 0x3c3 69873 0x3bd 74910 0x33b 80691 0x2bb
+				85844 0x259 90915 0x206 94873 0x1ce 99720 0x191
+				104216 0x160 109531 0x12e 116445 0x0f9 121600 0x0d7
+				131839 0x09f>;
+	};
+
+
+	gnss_tcxo_ntc: thermal-sensor-gnss-tcxo {
+		compatible = "generic-adc-thermal";
+		#thermal-sensor-cells = <0>;
+		io-channels = <&s2mpg13_adc 7>;
+		io-channel-names = "sensor-channel";
+		temperature-lookup-table = <(-26428) 0xf8d (-21922) 0xf6a (-15958) 0xf29 (-11060) 0xee4
+				(-6890) 0xe9d (-2264) 0xe3f 2961 0xdbf 7818 0xd33
+				12525 0xc97 16945 0xbf5 21623 0xb3a 27431 0xa42
+				40631 0x7f1 44960 0x734 49757 0x66b 54854 0x5a3
+				59898 0x4ee 65076 0x446 65779 0x43a 65856 0x430
+				69654 0x3c3 69873 0x3bd 74910 0x33b 80691 0x2bb
+				85844 0x259 90915 0x206 94873 0x1ce 99720 0x191
+				104216 0x160 109531 0x12e 116445 0x0f9 121600 0x0d7
+				131839 0x09f>;
+	};
+};
+
+&{/thermal-zones} {
+	neutral-thermal {
+		polling-delay-passive = <0>;
+		polling-delay = <10000>;
+		thermal-sensors = <&neutral_ntc>;
+	};
+
+	qi-thermal {
+		polling-delay-passive = <0>;
+		polling-delay = <10000>;
+		thermal-sensors = <&qi_ntc>;
+	};
+
+	usb-pwr-thermal {
+		polling-delay-passive = <0>;
+		polling-delay = <10000>;
+		thermal-sensors = <&usb_pwr_ntc>;
+	};
+
+	usb-pwr2-thermal {
+		polling-delay-passive = <0>;
+		polling-delay = <10000>;
+		thermal-sensors = <&usb_pwr2_ntc>;
+	};
+
+	disp-thermal {
+		polling-delay-passive = <0>;
+		polling-delay = <10000>;
+		thermal-sensors = <&disp_ntc>;
+	};
+
+
+	gnss-tcxo-thermal {
+		polling-delay-passive = <0>;
+		polling-delay = <10000>;
+		thermal-sensors = <&gnss_tcxo_ntc>;
+	};
+
+	quiet-thermal {
+		polling-delay-passive = <5000>;
+		polling-delay = <5000>;
+		thermal-sensors = <&quiet_ntc>;
+	};
+};

@@ -1,0 +1,4 @@
+# ChargerLAB POWER-Z KM003C USB meter (km003c-rs, 71-powerz-km003c.rules there): the user of
+# the active seat session gets the device (usbfs, and its cdc-acm/hidraw children) through
+# uaccess. Numbered under 73 so the tag is there before 73-seat-late.rules turns it into an ACL.
+ACTION!="remove", SUBSYSTEMS=="usb", ATTRS{idVendor}=="5fc9", ATTRS{idProduct}=="0063", MODE="0660", TAG+="uaccess"
