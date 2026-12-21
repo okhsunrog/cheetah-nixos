@@ -126,7 +126,7 @@
         "lastModified": 1797864377,
         "narHash": "sha256-WhndowgyKGN9dKrtm7pSa+HhKpB4c67NYQT7ZNJ9nmI=",
         "ref": "cheetah-7.4",
-        "rev": "f1a09b0db7170494c15529b8227d028236d98643",
+        "rev": "3bef8f2d99615edcead42aa49f368c3515143a7c",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/okhsunrog/linux-cheetah"
@@ -144,7 +144,7 @@
         "lastModified": 1797864377,
         "narHash": "sha256-WhndowgyKGN9dKrtm7pSa+HhKpB4c67NYQT7ZNJ9nmI=",
         "ref": "cheetah-7.4",
-        "rev": "f1a09b0db7170494c15529b8227d028236d98643",
+        "rev": "3bef8f2d99615edcead42aa49f368c3515143a7c",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/okhsunrog/linux-cheetah"
