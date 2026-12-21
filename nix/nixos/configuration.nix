@@ -76,6 +76,10 @@ in
     linkConfig.MTUBytes = "1280";
     linkConfig.RequiredForOnline = "no";
   };
+  # networkd manages usb0 only, but every time usb0 is configured again (each replug and each
+  # suspend cycle) it removes all routing policy rules it did not create. That dropped Floppa's
+  # rules 31000/31010, so traffic left directly over Wi-Fi while the tunnel still showed Up.
+  systemd.network.config.networkConfig.ManageForeignRoutingPolicyRules = false;
   networking.firewall.enable = false;
 
   services.openssh = {
