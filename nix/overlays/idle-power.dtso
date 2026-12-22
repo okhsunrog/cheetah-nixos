@@ -5,9 +5,9 @@
  * operating points below 1352 MHz with the ECT's lower MIF levels (stock's
  * devfreq_mif freq_info minimum is 421 MHz and its idle 421-546 MHz).
  *
- * INT stays at its boot level, 533 MHz, at or above what stock's
- * mif_int_map pairs with any of these levels (546 MHz -> 100, 1014 -> 155,
- * 1352 -> 200, 2028 -> 332 MHz), so no INT scaling is needed for them.
+ * Above 2028 MHz the INT domain has to go up too (stock's mif_int_map: 2730 MHz
+ * -> 465, 3172 MHz -> 533). The driver does that with the "int" clock below.
+ * The firmware leaves INT at 200 MHz.
  *
  * Needs gs-decon from the idle-power branch: it floors MIF at 1352 MHz
  * whenever frames go out, at 60 Hz as well; the levels below that only
@@ -42,8 +42,27 @@
 	opp-1014000000 {
 		opp-hz = /bits/ 64 <1014000000>;
 	};
+
+	opp-2288000000 {
+		opp-hz = /bits/ 64 <2288000000>;
+	};
+
+	opp-2535000000 {
+		opp-hz = /bits/ 64 <2535000000>;
+	};
+
+	opp-2730000000 {
+		opp-hz = /bits/ 64 <2730000000>;
+	};
+
+	opp-3172000000 {
+		opp-hz = /bits/ 64 <3172000000>;
+	};
 };
 
 &mif {
+	/* GS201_CLK_ACPM_DVFS_MIF, GS201_CLK_ACPM_GPU, GS201_CLK_ACPM_DVFS_INT */
+	clocks = <&acpm_ipc 0>, <&acpm_ipc 14>, <&acpm_ipc 1>;
+	clock-names = "mif", "gpu", "int";
 	status = "okay";
 };

@@ -2,4 +2,10 @@
 # tools/kmods-pack.sh exports these dirs from the kernel branch into kernel/kmods-src.
 # Empty the list once the flake's kernel input has caught up with these commits.
 [
+  # the panel lowers its own rate while idle, and a fix for false flip timeouts
+  { dir = "drivers/gpu/drm/panel"; obj = "panel-samsung-s6e3hc4"; }
+  { dir = "drivers/gpu/drm/google"; obj = "gs-decon";
+    kbuild = "gs-decon-y := gs-decon-main.o gs-dqe.o\nobj-m += gs-decon.o"; }
+  # memory up on a touch, and its levels above 2028 MHz with INT (overlays/idle-power.dtso)
+  { dir = "drivers/devfreq"; obj = "gs201-mif-devfreq"; }
 ]
