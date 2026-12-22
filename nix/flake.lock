@@ -31,11 +31,11 @@
         "vulkan-renderer": "vulkan-renderer"
       },
       "locked": {
-        "lastModified": 1797954093,
-        "narHash": "sha256-y//xOKTMPxoTa9rHsCWKc5N9WV8FMYsDefiv+6yWvng=",
+        "lastModified": 1797961548,
+        "narHash": "sha256-QKm4T9B1y/gKflrBrChPXf5+gEgilC7K8EvB6byNVDY=",
         "owner": "okhsunrog",
         "repo": "cheetah-shell",
-        "rev": "2a9ed854418e6291c611aaef12c433561ab97c3c",
+        "rev": "2d94ee09e018198a5f117370d1a2b5f2a74cadeb",
         "type": "github"
       },
       "original": {
@@ -141,10 +141,10 @@
     "linux-cheetah-mods": {
       "flake": false,
       "locked": {
-        "lastModified": 1797931537,
-        "narHash": "sha256-3yJgw+4UTkZXSSgrkobTqom4YHxwO1UWsm7DrKOC23I=",
+        "lastModified": 1797956908,
+        "narHash": "sha256-sPYfF+Ze45yHZNjY5p6xsk67dUWVVBABqWkGpHn+0+U=",
         "ref": "cheetah-7.4",
-        "rev": "b0c3596125827312edb17e8daa604783c76ce456",
+        "rev": "59a6c3663a480a5e772e4797a7e79ada4e409443",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/okhsunrog/linux-cheetah"

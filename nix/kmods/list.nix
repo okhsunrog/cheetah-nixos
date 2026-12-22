@@ -2,7 +2,8 @@
 # tools/kmods-pack.sh exports these dirs from the kernel branch into kernel/kmods-src.
 # Empty the list once the flake's kernel input has caught up with these commits.
 [
-  # the panel lowers its own rate while idle, and a fix for false flip timeouts
+  # the panel lowers its own rate while idle; compressed scanout and frame checksums
+  # (overlays/decon-afbc.dtso), and a fix for false flip timeouts
   { dir = "drivers/gpu/drm/panel"; obj = "panel-samsung-s6e3hc4"; }
   { dir = "drivers/gpu/drm/google"; obj = "gs-decon";
     kbuild = "gs-decon-y := gs-decon-main.o gs-dqe.o\nobj-m += gs-decon.o"; }
