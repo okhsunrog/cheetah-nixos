@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: MIT
+/*
+ * The battery current limiter's lines (gs201-bcl), from Google's
+ * gs201-cloudripper-bcl.dtsi: the MAX77759's vdroop1 (SYS_UVLO1) and vdroop2
+ * (SYS_UVLO2 or BAT_OILO) on gpa5-5/6, the S2MPG12's SMPL_WARN on gpa5-0.
+ * The same node as in the kernel's gs201-panther.dts.
+ *
+ * While the battery can't keep up the GPU goes down to 572 MHz and the CPUs to
+ * their non-boost levels, as on stock. Only with this may the GPU go above
+ * 572 MHz (nixos/hardware.nix).
+ */
+/dts-v1/;
+/plugin/;
+
+&{/} {
+	battery-current-limiter {
+		compatible = "google,gs201-bcl";
+		smpl-warn-gpios = <&gpa5 0 1>;
+		vdroop1-gpios = <&gpa5 5 0>;
+		vdroop2-gpios = <&gpa5 6 0>;
+		google,gpu = <&gpu>;
+	};
+};

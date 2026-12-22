@@ -8,15 +8,16 @@ let
   #  - charger: max77759_charger default_ilim_ua + temp_guard (without them the driver stops
   #    charging at probe; with them it charges at 500 mA under stock's temperature bands)
   #  - fingerprint: blacklist sg (SCSI generic nodes bypass the block layer's read-only guard)
-  #  - acpm: cap the GPU at 572 MHz until there is GPU thermal throttling
   #  - bluetooth: btbcm patchram_nowait=1 (the BCM4389 doesn't ack each patch record in time)
   #  - aoc/camera/cpif/modem: those stacks load only from their own start services
   # Left out: omamobile-wifi.conf (it blacklists brcmfmac for their hang-marker start service;
   # Wi-Fi loads at boot here).
   # Display policy is set below for this board and kernel.
+  # Not omamobile-acpm.conf: it caps the GPU at 572 MHz, for want of thermal throttling and of a
+  # battery current limiter. Both are here (overlays/thermal-*.dtso and battery-limiter.dtso).
   # Not omamobile-max77759.conf either: it blacklists tcpci_maxim, and Type-C runs through TCPM
   # here (DT overlays usbc-tcpm-test + usbc-role-test); gpio_max77759 stays blacklisted below.
-  files = [ "acpm" "aoc" "bluetooth" "camera" "charger" "cpif" "fingerprint" "modem" ];
+  files = [ "aoc" "bluetooth" "camera" "charger" "cpif" "fingerprint" "modem" ];
 
   # The bootloader puts this phone's addresses in the DT: /chosen/config/{bt_addr,wlan_mac1}.
   # Applied only if they look like real unicast, globally administered addresses.
@@ -74,6 +75,8 @@ in
     # Omamobile's MAX77759 bring-up list minus tcpci_maxim: the GPIO cell drives the external
     # VBUS boost and the input switch (host mode), not described yet.
     blacklist gpio_max77759
+    # The GPU's top level, as on stock. The clock is read-only without this option.
+    options clk_acpm gs201_gpu_max_khz=848000
     # MIF DVFS waits for the display's floor, so it can't drop under the boot splash.
     softdep gs201_mif_devfreq pre: gs_decon
     # Charge limit: hold at 80 %, charge again from 75 % (the system runs from the input
