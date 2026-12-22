@@ -42,12 +42,25 @@ CSS
       cp ${phoneBrowserChrome} "$out/lib/firefox/browser/omni.ja"
     '';
   });
+  # mpv pairs a decoder with an output by FFmpeg's device type, and has none for v4l2request:
+  # mpv PR 14690 (open, by mpv's hwdec maintainer) adds it. Built against our FFmpeg for the enum.
+  mpvCommit = rev: hash: pkgs.fetchpatch {
+    url = "https://github.com/mpv-player/mpv/commit/${rev}.patch";
+    inherit hash;
+  };
   mpv = pkgs.mpv.override {
-    extraMakeWrapperArgs = [ "--prefix" "LD_LIBRARY_PATH" ":" "${ffmpeg-v4l2.lib}/lib" ];
+    mpv-unwrapped = (pkgs.mpv-unwrapped.override { ffmpeg = ffmpeg-v4l2; }).overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [
+        (mpvCommit "1800573999b29a145de3eb303a0b51d840a6b3de" "sha256-3Ov78qB+37/UWGaWrlHmZt4Bxj9YDxb1DkW4cEw2+EU=")
+        (mpvCommit "beb3771179b45096702c0b15704bf5b0ca5f9d61" "sha256-z/R+G1FRyRjN99uB7DRfda1rQWR6lVMO8/cVo0DVmqU=")
+      ];
+      mesonFlags = old.mesonFlags ++ [ (lib.mesonEnable "v4l2request" true) ];
+    });
   };
   mpvConf = pkgs.writeText "mpv.conf" ''
-    # the MFC through FFmpeg's V4L2 M2M decoders, frames straight to the compositor (zero-copy)
-    hwdec=v4l2m2m
+    # the MFC through FFmpeg's V4L2 M2M decoders and BigOcean (AV1) through the V4L2 Request API,
+    # frames straight to the compositor (zero-copy)
+    hwdec=v4l2m2m,v4l2request
     vo=dmabuf-wayland
   '';
   codecFilter = pkgs.runCommand "yt-codec-filter" { } ''

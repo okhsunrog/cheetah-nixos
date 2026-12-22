@@ -77,8 +77,8 @@ Without the hook, decoding to a surface: 1080p60 180 frames in 1.7 s with BO at 
 
 ## On mainline (2026-12-22)
 
-- The BO power domain is on after boot (PMU 0x18062884 reads 1, as for the MFC). Nothing turns it off,
-  because gs201 has no power domain nodes yet.
+- The bootloader leaves the BO power domain on (PMU 0x18062884 reads 1, as for the MFC). genpd turns it
+  off while the decoder is idle.
 - Kernel branch `bigocean`: a bring-up driver with the vendor's interface. The nodes are the decoder
   (0x1cb00000, SPI 144, ACPM clock `GS201_CLK_ACPM_DVFS_BO`) and its System MMU (0x1ca40000, SPI 147,
   `google,gs201-sysmmu`). Both were added to the running system by a test module.
@@ -137,6 +137,9 @@ interface for the Rust tools (`decode`, `replay`) is only in the first commit of
 | GStreamer 1.28.9, `v4l2slav1dec` | 126 of 132 | Frame size changes without a key frame, or a render size larger than the frame (GStreamer reads past the buffer) |
 | FFmpeg 9.0.2, V4L2 request patches from LibreELEC | 121 of 132 | The same, and monochrome, for which FFmpeg offers no hardware decoder |
 
+mpv plays through it without a copy (`hwdec=v4l2request`, `vo=dmabuf-wayland`; 8 and 10 bits, 4K), with the
+patch of its PR 14690: mpv has no output for FFmpeg's `v4l2request` device type yet.
+
 FFmpeg needs `nix/patches/ffmpeg-v4l2/0004-*`: it moves the tiles of earlier tile groups, and gives
 `mi_col_starts` in superblocks. The nix package does not have the request patches yet.
 
@@ -181,7 +184,8 @@ the phone otherwise idle, BO at its lowest rate, windows of 8 to 9 s:
 
 The first job probably enables the clock gating inside the block; which register does it is not known.
 
-A test module switched the domain with the vendor's sequence. Off takes 0.30 ms, on 0.25 ms, and the
+The kernel does this since the end of December 2026, see [gs201-power-domains.md](gs201-power-domains.md).
+How it was found: a test module switched the domain with the vendor's sequence. Off takes 0.30 ms, on 0.25 ms, and the
 decoder gave the same frames after 20 cycles.
 
 1. Off: save 16 registers of CMU_BO (0x1ca00000: 1800, 0600, 3014 to 3044, 0800) and 104, 108 of
@@ -195,6 +199,10 @@ The System MMU has to be set up again, which its driver does on runtime resume.
 
 ## Open
 
-- The power domain in the kernel (genpd, CMU_BO, S2MPU), system sleep with the driver loaded.
-- Showing the frames without a copy, checking AFBC output on the GPU.
-- FFmpeg package, Firefox, Chromium.
+- AFBC output on the GPU.
+- Frames straight to a display plane: the shell tries it with a 4K frame, `vb2` cannot map it for DECON, which
+  has no System MMU ("failed to map scatterlist"), and the GPU composes the frame instead.
+- Chromium 159 decodes AV1 in software: `chrome://gpu` lists the MFC's codecs but not this decoder. The V4L2
+  code for it is there, but behind the GN argument `use_av1_hw_decoder`, off on Linux without VA-API.
+  nixpkgs sets only `use_v4l2_codec` on aarch64. Not tried: it means building Chromium. Firefox needs hwaccel support for
+  the V4L2 Request API. The codec filter for YouTube stays.

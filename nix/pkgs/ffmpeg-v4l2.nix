@@ -14,6 +14,9 @@
 #  - patches/ffmpeg-v4l2/0002 (ours): reopen the decoder when flushed after a drain if the driver
 #    lacks V4L2_DEC_CMD_START (s5p-mfc without the linux-media "s5p-mfc-seek" series).
 #  - patches/ffmpeg-v4l2/0003 (ours): after a flush, drop the frames of packets queued before it.
+#  - v4l2-request/0001: Jonas Karlman's V4L2 Request API hwaccels, for the stateless AV1 decoder
+#    (BigOcean). Adds the hwdevice type v4l2request at the end of the enum.
+#  - patches/ffmpeg-v4l2/0004 (ours): AV1 streams with several tiles.
 #
 # The MFC decoder lists NV12M first, but FFmpeg maps AV NV12 to single-plane V4L2 NV12, so the
 # frames are one dmabuf object (Y at 0, UV at bytesperline * 16-aligned height): the layout
@@ -21,7 +24,7 @@
 #
 # Same variant as nixpkgs' ffmpeg_9 ("small"), the one Firefox's wrapper puts on its library
 # path; only FFmpeg itself is rebuilt.
-{ lib, fetchurl, ffmpeg_9 }:
+{ lib, fetchurl, ffmpeg_9, udev }:
 
 let
   rev = "e5bcf0982d66f82e8ce08b1626993810268c8a57";
@@ -50,7 +53,14 @@ ffmpeg_9.overrideAttrs (old: {
     # Ours: after a seek the MFC still returns frames of the old position; Firefox then froze
     # ~3 s after a backward seek. Drop frames of packets queued before the flush.
     ../patches/ffmpeg-v4l2/0003-v4l2m2m-drop-frames-decoded-before-a-flush.patch
+    (le "v4l2-request/0001-v4l2-request.patch"
+      "sha256-r9BMICwnCBw1XY00tYpSxBQd4mQzAH4n7W4NIJPRDTw=")
+    # Ours: mi_col_starts/mi_row_starts were in superblocks, and each tile group moved the tiles of
+    # the ones before it: such streams gave wrong frames or none.
+    ../patches/ffmpeg-v4l2/0004-v4l2_request_av1-fix-streams-with-several-tiles.patch
   ];
+  buildInputs = (old.buildInputs or [ ]) ++ [ udev ];
+  configureFlags = (old.configureFlags or [ ]) ++ [ "--enable-libudev" "--enable-v4l2-request" ];
   # FATE takes longer on the phone than the build; the patches only touch the v4l2m2m wrapper,
   # which FATE does not exercise.
   doCheck = false;
