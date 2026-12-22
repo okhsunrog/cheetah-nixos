@@ -255,6 +255,7 @@ from frames alone at our 60 Hz, and more once the floors become per-frame.
 - **gs-decon.** Floors MIF 1352 and DISP 310 at >60 Hz (`gs-decon-main.c:160-167,735-761`). It
   also *resets* MIF to its probe rate (2028) on leaving 120 Hz (`:751-756`). Once devfreq exists
   that write fights the governor and must go.
+- (2026-12-22: INT reads 200 MHz after boot, not 533, see [touch-latency.md](touch-latency.md).)
 - **Nothing scales INT, DISP, INTCAM, CAM, TNR, MFC or BO.** Boot levels: INT 533, DISP 400,
   INTCAM/CAM/TNR 67, MFC 100, BO 95 (`O/ACPM-PLAN.md:117-131`). Stock idles at INT 200 (min 100),
   DISP 134, BO 95, CAM 67, MFC 100. Only **INT and DISP** differ.
