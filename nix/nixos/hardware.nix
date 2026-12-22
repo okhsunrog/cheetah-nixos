@@ -94,11 +94,6 @@ in
     SUBSYSTEM=="block", KERNEL=="sda", MODE="0000", ENV{UDISKS_IGNORE}="1"
     SUBSYSTEM=="block", KERNEL=="sd[a-d][0-9]*", ENV{UDISKS_IGNORE}="1"
 
-    # Panthor runtime suspend without a G3D power domain did not reduce
-    # measured GPU rail power on Cheetah. Full domain cycling would also
-    # need secure context and clock restoration.
-    ACTION=="add|bind", SUBSYSTEM=="platform", KERNEL=="28000000.gpu", ATTR{power/control}="on"
-
     # DMA-BUF heaps for libcamera's software ISP in the user session.
     SUBSYSTEM=="dma_heap", KERNEL=="system|reserved|default_cma_region", GROUP="video", MODE="0660", TAG+="uaccess"
 
