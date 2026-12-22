@@ -52,6 +52,10 @@ evidence for a power saving.
 | auto | 49.844 s | 51.19 | 1008.09 | 4 |
 | on | 0 | 41.95 | 997.21 | 5 |
 
+Update 2026-12-22: with the G3D domain in genpd the GPU rail goes from
+about 40 mW to 0, see [gs201-power-domains.md](gs201-power-domains.md).
+The table is from before that.
+
 No measured benefit here. Keep the existing on policy. Real domain
 power down needs clock/CMU retention and secure context restoration
 before any client accesses the GPU. See idle-power-research.md §3.
