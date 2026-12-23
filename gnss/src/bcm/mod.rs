@@ -42,6 +42,13 @@ const WATCHDOG: Duration = Duration::from_secs(15);
 /// After a failed start the next waits this long, doubling up to the most.
 const RETRY: Duration = Duration::from_secs(2);
 const RETRY_MOST: Duration = Duration::from_secs(60);
+/// A fix is current for this long.
+const FIX_STALE: Duration = Duration::from_secs(10);
+/// A fix whose time is further than this from the synchronized clock was
+/// solved from wrong measurements: indoors the receiver gave positions with
+/// 4 or 5 weak satellites, minutes ahead and a kilometre up. Milliseconds,
+/// with room for reports that come in batches.
+const CLOCK_APART: u64 = 5000;
 
 fn log(what: impl std::fmt::Display) {
     eprintln!("{what}");
@@ -186,11 +193,19 @@ impl Engine {
                 "session on after {:.1} s",
                 started.elapsed().as_secs_f64()
             ));
-            let mut session = Session { started, fixes: 0 };
+            let mut session = Session {
+                started,
+                fixes: 0,
+                last: None,
+                refused: 0,
+            };
             let mut chip = chip;
             match self.follow(&mut chip, &mut session).await {
                 End::Unwanted => {
-                    log(format!("session off, {} fixes", session.fixes));
+                    log(format!(
+                        "session off, {} fixes, {} refused",
+                        session.fixes, session.refused
+                    ));
                     chip.stop().await;
                     self.off();
                 }
@@ -265,8 +280,31 @@ impl Engine {
         heard.dedup();
         let tracked = heard.len() as u32;
 
-        let Some(report) = fix_report(e) else {
+        let report = fix_report(e).filter(|r| {
+            let clock = crate::location::synced_time();
+            let agrees = clock_agrees(r, clock);
+            if !agrees {
+                if session.refused == 0 {
+                    let apart = clock
+                        .zip(r.time_ms)
+                        .map_or(0, |((now, _), t)| t as i64 - now as i64);
+                    log(format!(
+                        "a fix from {} satellites refused: its time is {} s off the phone's clock",
+                        r.used,
+                        apart / 1000,
+                    ));
+                }
+                session.refused += 1;
+            }
+            agrees
+        });
+        let Some(report) = report else {
+            let lost = session.last.is_none_or(|last| last.elapsed() >= FIX_STALE);
             self.bus.update_location(|p| {
+                if lost {
+                    p.state = "searching".into();
+                    p.satellites_used = 0;
+                }
                 p.satellites_tracked = tracked;
                 p.satellites = satellites;
             });
@@ -282,6 +320,7 @@ impl Engine {
             ));
         }
         session.fixes += 1;
+        session.last = Some(Instant::now());
         self.feed.send(&report);
         let fix = bus_fix(&report);
         self.bus.update_location(|p| {
@@ -296,9 +335,22 @@ impl Engine {
     }
 }
 
+/// Whether the fix's time fits the clock, given as milliseconds and their
+/// uncertainty when it is synchronized; without one there is nothing to say.
+fn clock_agrees(r: &Report, clock: Option<(u64, u32)>) -> bool {
+    clock.is_none_or(|(now, uncertainty)| {
+        r.time_ms
+            .is_some_and(|t| t.abs_diff(now) <= CLOCK_APART + u64::from(uncertainty))
+    })
+}
+
 struct Session {
     started: Instant,
     fixes: u64,
+    /// When the last of them came.
+    last: Option<Instant>,
+    /// Fixes whose time was wrong.
+    refused: u64,
 }
 
 /// A fix as Location1 gives it. The receiver does not say how confident its
@@ -451,5 +503,19 @@ mod tests {
         assert_eq!(r.used, 2);
         e.used = Some(9);
         assert_eq!(fix_report(&e).unwrap().used, 9);
+    }
+
+    #[test]
+    fn refuses_a_fix_at_another_time() {
+        let at = |ms| Report {
+            time_ms: Some(ms),
+            ..Report::default()
+        };
+        let clock = Some((1_000_000_000, 40));
+        assert!(clock_agrees(&at(1_000_001_000), clock));
+        assert!(clock_agrees(&at(999_997_000), clock));
+        assert!(!clock_agrees(&at(1_000_281_000), clock));
+        assert!(!clock_agrees(&Report::default(), clock));
+        assert!(clock_agrees(&at(1_000_281_000), None));
     }
 }

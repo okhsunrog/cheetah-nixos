@@ -300,3 +300,54 @@ mod tests {
         assert_eq!(civil(20_775), (2026, 11, 18));
     }
 }
+
+#[cfg(test)]
+mod serving {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn a_reader_gets_the_fixes() {
+        let dir = std::env::temp_dir().join(format!("gnss-nmea-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("nmea.sock");
+        let _ = std::fs::remove_file(&path);
+        let listener = Async::new(UnixListener::bind(&path).unwrap()).unwrap();
+        let ex = LocalExecutor::new();
+        let (commands_tx, commands) = async_channel::unbounded();
+        let feed = Feed::default();
+        let readers = feed.readers.clone();
+        ex.spawn(async move {
+            let spawner = LocalExecutor::new();
+            spawner
+                .run(accept(&spawner, listener, readers, commands_tx))
+                .await;
+        })
+        .detach();
+        let text = future::block_on(ex.run(async {
+            let reader = Async::<UnixStream>::connect(&path).await.unwrap();
+            match commands.recv().await.unwrap() {
+                Command::LocationStart(_, reply) => reply.send(Ok(())).await.unwrap(),
+                _ => panic!("not a start"),
+            }
+            async_io::Timer::after(Duration::from_millis(50)).await;
+            feed.send(&Report {
+                latitude: Some(1.0),
+                longitude: Some(2.0),
+                time_ms: Some(1_000),
+                used: 5,
+                ..Report::default()
+            });
+            let mut buf = [0u8; 512];
+            let read = async { (&reader).read(&mut buf).await.unwrap() };
+            let late = async {
+                async_io::Timer::after(Duration::from_secs(2)).await;
+                0
+            };
+            let n = future::or(read, late).await;
+            String::from_utf8_lossy(&buf[..n]).into_owned()
+        }));
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(text.contains("$GPGGA"), "got {text:?}");
+    }
+}
