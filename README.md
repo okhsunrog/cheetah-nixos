@@ -16,6 +16,7 @@ This is a dated snapshot. Recheck the device before a new experiment.
 | How do I control charging and power profiles? | [Battery settings and D-Bus](https://github.com/okhsunrog/cheetah-shell/blob/main/docs/battery.md) |
 | Which components boot and how do I check them? | [NixOS board guide](nix/README.md) · [system sleep](nix/pkgs/cheetah-sleep/README.md) |
 | How do the cameras work? | [Cameras](docs/camera.md) |
+| What can the haptic driver play? | [Haptics](docs/haptics.md) |
 | How does our compositor compare with Catacomb? | [Source comparison and experiments](docs/catacomb-comparison.md) |
 
 ## Repositories
