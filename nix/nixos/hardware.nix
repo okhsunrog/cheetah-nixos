@@ -107,9 +107,6 @@ in
     # DMA-BUF heaps for libcamera's software ISP in the user session.
     SUBSYSTEM=="dma_heap", KERNEL=="system|reserved|default_cma_region", GROUP="video", MODE="0660", TAG+="uaccess"
 
-    # feedbackd drives the CS40L26 haptics (before 73-seat-late turns uaccess into an ACL).
-    ACTION!="remove", SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT}=="1", SUBSYSTEMS=="input", ATTRS{name}=="cs40l26_vibra", TAG+="uaccess", ENV{FEEDBACKD_TYPE}="vibra"
-
     # USB host (overlays/usb-host-internal): the port starts as a sink and turns dual-role with
     # Try.SNK once the system is up (cheetah-usb-dual below), as on Android: a device (Rd) makes
     # the phone a source and host, a charger or a laptop a sink and device. Straight to dual at

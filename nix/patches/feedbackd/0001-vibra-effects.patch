@@ -1,0 +1,901 @@
+From c5ca575f5a35462c3725fe66be120c5e5457dfe4 Mon Sep 17 00:00:00 2001
+From: okhsunrog <me@okhsunrog.dev>
+Date: Wed, 23 Dec 2026 22:42:50 +0300
+Subject: [PATCH] vibra: Support the haptic driver's ready effects
+
+Some haptic drivers have waveforms that were made for the motor: a click,
+ticks, a thud. The kernel takes them as FF_CUSTOM effects. A click done
+with a rumble of a few milliseconds feels blunt in comparison, as the
+motor isn't actively stopped.
+
+Which waveforms there are and how to select them depends on the driver and
+its firmware. So let a udev rule name them in FEEDBACKD_VIBRA_EFFECTS, next
+to FEEDBACKD_TYPE, and use the names everywhere else:
+
+- The new `VibraEffect` feedback type plays an effect in (device) themes.
+- `PlayEffect` in the org.sigxcpu.Feedback.Haptic D-Bus interface lets
+  applications play an effect. Like `Vibrate` it honors the feedback
+  level, the maximum strength and gives way to events. The `Effects`
+  property has the names.
+---
+ data/org.sigxcpu.Feedback.Haptic.xml |  31 +++++
+ doc/feedback-themes.rst              |  17 +++
+ src/fbd-dev-vibra.c                  | 150 ++++++++++++++++++++++
+ src/fbd-dev-vibra.h                  |   5 +
+ src/fbd-feedback-manager.c           |   8 +-
+ src/fbd-feedback-profile.c           |   2 +
+ src/fbd-feedback-vibra-effect.c      | 185 +++++++++++++++++++++++++++
+ src/fbd-feedback-vibra-effect.h      |  20 +++
+ src/fbd-haptic-manager.c             | 135 +++++++++++++------
+ src/fbd-haptic-manager.h             |   2 +
+ src/meson.build                      |   1 +
+ tests/test-fbd-feedback-vibra.c      |  35 +++++
+ 12 files changed, 553 insertions(+), 38 deletions(-)
+ create mode 100644 src/fbd-feedback-vibra-effect.c
+ create mode 100644 src/fbd-feedback-vibra-effect.h
+
+diff --git a/data/org.sigxcpu.Feedback.Haptic.xml b/data/org.sigxcpu.Feedback.Haptic.xml
+index 4e2a192..b5795b2 100644
+--- a/data/org.sigxcpu.Feedback.Haptic.xml
++++ b/data/org.sigxcpu.Feedback.Haptic.xml
+@@ -28,6 +28,37 @@
+       <arg direction="out" name="success" type="b"/>
+     </method>
+ 
++    <!--
++        PlayEffect:
++        @app_id: The application id usually in "reverse DNS" format
++        @effect: The name of the effect
++        @magnitude: The relative magnitude between 0.0 and 1.0
++        @success: Whether the effect was triggered
++
++        Plays one of the effects in the `Effects` property. These are short
++        waveforms made for the device's haptic motor, so they feel crisper
++        than what can be done with `Vibrate`. An effect that is still playing
++        for the interface is replaced.
++
++        Not every device has effects, and `success` is false for an unknown
++        one. Applications should fall back to `Vibrate` then.
++    -->
++    <method name="PlayEffect">
++      <arg direction="in" name="app_id" type="s"/>
++      <arg direction="in" name="effect" type="s"/>
++      <arg direction="in" name="magnitude" type="d"/>
++      <arg direction="out" name="success" type="b"/>
++    </method>
++
++    <!--
++        Effects:
++
++        The names of the effects the device has. Common names are `click`,
++        `tick`, `low-tick`, `thud`, `spin`, `quick-rise`, `slow-rise` and
++        `quick-fall`.
++    -->
++    <property name="Effects" type="as" access="read"/>
++
+   </interface>
+ 
+ </node>
+diff --git a/doc/feedback-themes.rst b/doc/feedback-themes.rst
+index a796045..0544978 100644
+--- a/doc/feedback-themes.rst
++++ b/doc/feedback-themes.rst
+@@ -44,6 +44,7 @@ You can use the following feedback types to build a theme:
+ - `VibraRumble`: Produces a single rumble using the haptic motor.
+ - `VibraPeriodic`: Produces periodic rumbles using the haptic motor.
+ - `VibraPattern`: Specifies a pattern of rumbles using the haptic motor.
++- `VibraEffect`: Plays a ready effect of the haptic driver, e.g. a click.
+ - `Led`: Blinks a LED in a periodic pattern.
+ 
+ Sound feedback
+@@ -86,6 +87,22 @@ The `VibraPattern` feedback type has the following properties:
+ Both arrays must have the same length. `VibraPattern` feedback is
+ usually used only in the quiet profile section of a theme.
+ 
++VibraEffect feedback
++~~~~~~~~~~~~~~~~~~~~
++
++The `VibraEffect` feedback type has the following properties:
++
++- `effect`: The name of the effect.
++- `magnitude`: The relative magnitude of the effect (``[0, 1]``).
++
++The effects are waveforms made for the device's motor, so the type is only
++useful in device themes. Their names, and what the driver has to be told to
++play them, are in the udev property `FEEDBACKD_VIBRA_EFFECTS`: a list of
++``name:bank:index:duration`` separated by spaces, with the duration in
++milliseconds. A feedback with an effect that the device doesn't have is
++ignored. `VibraEffect` feedback is usually used only in the `quiet` profile
++section of a theme.
++
+ Led feedback
+ ~~~~~~~~~~~~
+ 
+diff --git a/src/fbd-dev-vibra.c b/src/fbd-dev-vibra.c
+index e623769..3bcd596 100644
+--- a/src/fbd-dev-vibra.c
++++ b/src/fbd-dev-vibra.c
+@@ -27,8 +27,16 @@
+  *
+  * The #FbdDevVibra is used to interface with haptic motor via the force
+  * feedback interface. It currently only supports one id at a time.
++ *
++ * Some drivers have ready waveforms, e.g. a click, that are played as custom
++ * effects. What a waveform is depends on the driver and on its firmware, so a
++ * udev rule names them in `FEEDBACKD_VIBRA_EFFECTS`: a list of
++ * `name:bank:index:duration`, separated by spaces. Bank and index are the
++ * custom data of the effect, the duration is in milliseconds.
+  */
+ 
++#define FEEDBACKD_UDEV_EFFECTS "FEEDBACKD_VIBRA_EFFECTS"
++
+ enum {
+   PROP_0,
+   PROP_DEVICE,
+@@ -42,6 +50,11 @@ typedef enum {
+   FBD_DEV_VIBRA_FEATURE_GAIN,
+ } FbdDevVibraFeatureFlags;
+ 
++typedef struct {
++  gint16 custom_data[2]; /* bank and index */
++  guint  duration;       /* ms */
++} FbdDevVibraEffect;
++
+ typedef struct _FbdDevVibra {
+   GObject parent;
+ 
+@@ -50,6 +63,7 @@ typedef struct _FbdDevVibra {
+   gint id; /* currently used id */
+ 
+   FbdDevVibraFeatureFlags features;
++  GHashTable  *effects; /* name -> FbdDevVibraEffect */
+ } FbdDevVibra;
+ 
+ static void initable_iface_init (GInitableIface *iface);
+@@ -90,6 +104,40 @@ fbd_dev_vibra_get_property (GObject    *object,
+   }
+ }
+ 
++static void
++parse_effects (FbdDevVibra *self)
++{
++  const char *property = g_udev_device_get_property (self->device, FEEDBACKD_UDEV_EFFECTS);
++  g_auto (GStrv) entries = NULL;
++
++  if (!property)
++    return;
++
++  entries = g_strsplit (property, " ", -1);
++  for (guint i = 0; entries[i]; i++) {
++    g_auto (GStrv) parts = g_strsplit (entries[i], ":", -1);
++    guint64 values[3];
++    gboolean valid = g_strv_length (parts) == 4 && *parts[0];
++
++    if (!*entries[i])
++      continue;
++
++    for (guint j = 0; valid && j < G_N_ELEMENTS (values); j++)
++      valid = g_ascii_string_to_unsigned (parts[j + 1], 10, 0, G_MAXINT16, &values[j], NULL);
++
++    if (valid && values[2]) {
++      FbdDevVibraEffect *effect = g_new0 (FbdDevVibraEffect, 1);
++
++      effect->custom_data[0] = values[0];
++      effect->custom_data[1] = values[1];
++      effect->duration = values[2];
++      g_hash_table_insert (self->effects, g_strdup (parts[0]), effect);
++    } else {
++      g_warning ("Ignoring invalid vibra effect '%s'", entries[i]);
++    }
++  }
++}
++
+ #define BITS_PER_LONG (8 * sizeof (long))
+ 
+ #define HAS_FEATURE(fbit, a) \
+@@ -142,6 +190,9 @@ initable_init (GInitable     *initable,
+     return FALSE;
+   }
+ 
++  if (HAS_FEATURE(FF_CUSTOM, features))
++    parse_effects (self);
++
+   /* Set gain to 75% if supported */
+   if (HAS_FEATURE(FF_GAIN, features)) {
+     self->features |= FBD_DEV_VIBRA_FEATURE_GAIN;
+@@ -190,6 +241,7 @@ fbd_dev_vibra_finalize (GObject *object)
+     close (self->fd);
+     self->fd = -1;
+   }
++  g_clear_pointer (&self->effects, g_hash_table_unref);
+ 
+   G_OBJECT_CLASS (fbd_dev_vibra_parent_class)->finalize (object);
+ }
+@@ -220,6 +272,7 @@ static void
+ fbd_dev_vibra_init (FbdDevVibra *self)
+ {
+   self->id = -1;
++  self->effects = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, g_free);
+ }
+ 
+ FbdDevVibra *
+@@ -320,6 +373,103 @@ fbd_dev_vibra_periodic (FbdDevVibra *self,
+ }
+ 
+ 
++/**
++ * fbd_dev_vibra_effect:
++ * @self: The vibra device
++ * @name: The name of the effect
++ * @magnitude: The magnitude in the range `[0.0, 1.0]`
++ *
++ * Play one of the device's ready effects.
++ *
++ * Returns: `TRUE` if the effect was started
++ */
++gboolean
++fbd_dev_vibra_effect (FbdDevVibra *self, const char *name, double magnitude)
++{
++  struct input_event event = { 0 };
++  struct ff_effect effect = { 0 };
++  FbdDevVibraEffect *info;
++
++  g_return_val_if_fail (FBD_IS_DEV_VIBRA (self), FALSE);
++
++  info = name ? g_hash_table_lookup (self->effects, name) : NULL;
++  if (!info) {
++    g_warning ("No vibra effect '%s'", name);
++    return FALSE;
++  }
++
++  /* Drivers can take a magnitude of 0 as `not set` */
++  if (0x7FFF * magnitude < 1)
++    return TRUE;
++
++  effect.type = FF_PERIODIC;
++  effect.id = -1;
++  effect.u.periodic.waveform = FF_CUSTOM;
++  effect.u.periodic.magnitude = 0x7FFF * magnitude;
++  effect.u.periodic.custom_len = G_N_ELEMENTS (info->custom_data);
++  effect.u.periodic.custom_data = info->custom_data;
++  effect.replay.length = info->duration;
++
++  g_debug ("Uploading custom vibra effect '%s' (%d)", name, self->fd);
++  if (ioctl (self->fd, EVIOCSFF, &effect) == -1) {
++    g_warning ("Failed to upload vibra effect '%s': %s", name, g_strerror (errno));
++    return FALSE;
++  }
++  self->id = effect.id;
++
++  event.type = EV_FF;
++  event.code = self->id;
++  event.value = 1;
++  if (write (self->fd, (const void*) &event, sizeof (event)) < 0) {
++    g_warning ("Failed to play vibra effect '%s': %s", name, g_strerror (errno));
++    return FALSE;
++  }
++
++  return TRUE;
++}
++
++/**
++ * fbd_dev_vibra_get_effect_duration:
++ * @self: The vibra device
++ * @name:(nullable): The name of the effect
++ *
++ * Returns: How long the effect lasts in milliseconds, `0` if the device
++ *   doesn't have it
++ */
++guint
++fbd_dev_vibra_get_effect_duration (FbdDevVibra *self, const char *name)
++{
++  FbdDevVibraEffect *info;
++
++  g_return_val_if_fail (FBD_IS_DEV_VIBRA (self), 0);
++
++  info = name ? g_hash_table_lookup (self->effects, name) : NULL;
++
++  return info ? info->duration : 0;
++}
++
++/**
++ * fbd_dev_vibra_get_effects:
++ * @self: The vibra device
++ *
++ * Returns:(transfer full): The names of the device's ready effects
++ */
++GStrv
++fbd_dev_vibra_get_effects (FbdDevVibra *self)
++{
++  g_autoptr (GStrvBuilder) builder = g_strv_builder_new ();
++  g_autoptr (GList) names = NULL;
++
++  g_return_val_if_fail (FBD_IS_DEV_VIBRA (self), NULL);
++
++  names = g_list_sort (g_hash_table_get_keys (self->effects), (GCompareFunc)strcmp);
++  for (GList *l = names; l; l = l->next)
++    g_strv_builder_add (builder, l->data);
++
++  return g_strv_builder_end (builder);
++}
++
++
+ gboolean
+ fbd_dev_vibra_remove_effect (FbdDevVibra *self)
+ {
+diff --git a/src/fbd-dev-vibra.h b/src/fbd-dev-vibra.h
+index 3cf3e3b..1c35065 100644
+--- a/src/fbd-dev-vibra.h
++++ b/src/fbd-dev-vibra.h
+@@ -24,6 +24,11 @@ gboolean     fbd_dev_vibra_periodic (FbdDevVibra *self,
+                                      double       magnitude,
+                                      double       fade_in_level,
+                                      guint        fade_in_time);
++gboolean     fbd_dev_vibra_effect (FbdDevVibra *self,
++                                   const char  *name,
++                                   double       magnitude);
++guint        fbd_dev_vibra_get_effect_duration (FbdDevVibra *self, const char *name);
++GStrv        fbd_dev_vibra_get_effects (FbdDevVibra *self);
+ gboolean     fbd_dev_vibra_stop (FbdDevVibra *self);
+ gboolean     fbd_dev_vibra_remove_effect (FbdDevVibra *self);
+ GUdevDevice *fbd_dev_vibra_get_device(FbdDevVibra *self);
+diff --git a/src/fbd-feedback-manager.c b/src/fbd-feedback-manager.c
+index bc12a4e..b88b2a7 100644
+--- a/src/fbd-feedback-manager.c
++++ b/src/fbd-feedback-manager.c
+@@ -94,6 +94,8 @@ device_changes (FbdFeedbackManager *self, gchar *action, GUdevDevice *device,
+                    g_udev_device_get_sysfs_path (device)) == 0) {
+       g_debug ("Vibra device %s got removed", g_udev_device_get_sysfs_path (dev));
+       g_clear_object (&self->vibra);
++      if (self->haptic_manager)
++        fbd_haptic_manager_set_device (self->haptic_manager, NULL);
+     }
+   } else if (g_strcmp0 (action, "add") == 0) {
+     if (!g_strcmp0 (g_udev_device_get_property (device, FEEDBACKD_UDEV_ATTR), "vibra")) {
+@@ -104,6 +106,8 @@ device_changes (FbdFeedbackManager *self, gchar *action, GUdevDevice *device,
+       self->vibra = fbd_dev_vibra_new (device, &err);
+       if (!self->vibra)
+         g_warning ("Failed to init vibra device: %s", err->message);
++      if (self->haptic_manager)
++        fbd_haptic_manager_set_device (self->haptic_manager, self->vibra);
+     }
+   }
+ }
+@@ -553,8 +557,10 @@ fbd_feedback_manager_constructed (GObject *object)
+                             G_CALLBACK (on_feedbackd_allow_important_changed), self);
+   on_feedbackd_allow_important_changed (self, FEEDBACKD_KEY_ALLOW_IMPORTANT, self->settings);
+ 
+-  if (self->vibra || fbd_debug_flags & FBD_DEBUG_FLAG_FORCE_HAPTIC)
++  if (self->vibra || fbd_debug_flags & FBD_DEBUG_FLAG_FORCE_HAPTIC) {
+     self->haptic_manager = fbd_haptic_manager_new ();
++    fbd_haptic_manager_set_device (self->haptic_manager, self->vibra);
++  }
+ }
+ 
+ 
+diff --git a/src/fbd-feedback-profile.c b/src/fbd-feedback-profile.c
+index d1bb605..8f87dcc 100644
+--- a/src/fbd-feedback-profile.c
++++ b/src/fbd-feedback-profile.c
+@@ -10,6 +10,7 @@
+ #include "fbd-feedback-profile.h"
+ #include "fbd-feedback-sound.h"
+ #include "fbd-feedback-led.h"
++#include "fbd-feedback-vibra-effect.h"
+ #include "fbd-feedback-vibra-pattern.h"
+ #include "fbd-feedback-vibra-periodic.h"
+ #include "fbd-feedback-vibra-rumble.h"
+@@ -86,6 +87,7 @@ feedback_get_type (JsonNode *feedback_node)
+   /* Ensure all feedback types so the json parsing can use them */
+   g_type_ensure (FBD_TYPE_FEEDBACK_DUMMY);
+   g_type_ensure (FBD_TYPE_FEEDBACK_LED);
++  g_type_ensure (FBD_TYPE_FEEDBACK_VIBRA_EFFECT);
+   g_type_ensure (FBD_TYPE_FEEDBACK_VIBRA_PATTERN);
+   g_type_ensure (FBD_TYPE_FEEDBACK_VIBRA_PERIODIC);
+   g_type_ensure (FBD_TYPE_FEEDBACK_VIBRA_RUMBLE);
+diff --git a/src/fbd-feedback-vibra-effect.c b/src/fbd-feedback-vibra-effect.c
+new file mode 100644
+index 0000000..4f3cfe9
+--- /dev/null
++++ b/src/fbd-feedback-vibra-effect.c
+@@ -0,0 +1,185 @@
++/*
++ * Copyright (C) 2026 okhsunrog
++ *
++ * SPDX-License-Identifier: GPL-3.0+
++ */
++
++#define G_LOG_DOMAIN "fbd-feedback-vibra-effect"
++
++#include "fbd-feedback-vibra-priv.h"
++#include "fbd-feedback-vibra-effect.h"
++#include "fbd-feedback-manager.h"
++
++/**
++ * FbdFeedbackVibraEffect:
++ *
++ * A named effect that the haptic driver has as a ready waveform, e.g. `click`.
++ * It has the shape and the length the vendor tuned for the motor, only the
++ * magnitude can be chosen. Which effects there are depends on the device, see
++ * [type@DevVibra].
++ */
++
++enum {
++  PROP_0,
++  PROP_EFFECT,
++  PROP_MAGNITUDE,
++  PROP_LAST_PROP,
++};
++static GParamSpec *props[PROP_LAST_PROP];
++
++struct _FbdFeedbackVibraEffect {
++  FbdFeedbackVibra parent;
++
++  char            *effect;
++  double           magnitude; /* magnitude [0.0, 1.0] */
++};
++
++G_DEFINE_TYPE (FbdFeedbackVibraEffect, fbd_feedback_vibra_effect, FBD_TYPE_FEEDBACK_VIBRA);
++
++
++static void
++fbd_feedback_vibra_effect_set_property (GObject      *object,
++                                        guint         property_id,
++                                        const GValue *value,
++                                        GParamSpec   *pspec)
++{
++  FbdFeedbackVibraEffect *self = FBD_FEEDBACK_VIBRA_EFFECT (object);
++
++  switch (property_id) {
++  case PROP_EFFECT:
++    g_free (self->effect);
++    self->effect = g_value_dup_string (value);
++    break;
++  case PROP_MAGNITUDE:
++    self->magnitude = g_value_get_double (value);
++    break;
++  default:
++    G_OBJECT_WARN_INVALID_PROPERTY_ID (object, property_id, pspec);
++    break;
++  }
++}
++
++
++static void
++fbd_feedback_vibra_effect_get_property (GObject    *object,
++                                        guint       property_id,
++                                        GValue     *value,
++                                        GParamSpec *pspec)
++{
++  FbdFeedbackVibraEffect *self = FBD_FEEDBACK_VIBRA_EFFECT (object);
++
++  switch (property_id) {
++  case PROP_EFFECT:
++    g_value_set_string (value, self->effect);
++    break;
++  case PROP_MAGNITUDE:
++    g_value_set_double (value, self->magnitude);
++    break;
++  default:
++    G_OBJECT_WARN_INVALID_PROPERTY_ID (object, property_id, pspec);
++    break;
++  }
++}
++
++
++static void
++fbd_feedback_vibra_effect_end_vibra (FbdFeedbackVibra *vibra)
++{
++  FbdFeedbackManager *manager = fbd_feedback_manager_get_default ();
++
++  fbd_dev_vibra_stop (fbd_feedback_manager_get_dev_vibra (manager));
++}
++
++
++static void
++fbd_feedback_vibra_effect_start_vibra (FbdFeedbackVibra *vibra)
++{
++  FbdFeedbackVibraEffect *self = FBD_FEEDBACK_VIBRA_EFFECT (vibra);
++  FbdFeedbackManager *manager = fbd_feedback_manager_get_default ();
++  FbdDevVibra *dev = fbd_feedback_manager_get_dev_vibra (manager);
++  double magnitude = MIN (self->magnitude, fbd_feedback_vibra_get_max_strength (vibra));
++
++  /* The length belongs to the waveform */
++  fbd_feedback_vibra_set_duration (vibra, fbd_dev_vibra_get_effect_duration (dev, self->effect));
++
++  g_debug ("Effect Vibra event: %s, magnitude: %f", self->effect, magnitude);
++  fbd_dev_vibra_effect (dev, self->effect, magnitude);
++}
++
++
++static gboolean
++fbd_feedback_vibra_effect_is_available (FbdFeedbackBase *base)
++{
++  FbdFeedbackVibraEffect *self = FBD_FEEDBACK_VIBRA_EFFECT (base);
++  FbdFeedbackManager *manager = fbd_feedback_manager_get_default ();
++  FbdDevVibra *dev = fbd_feedback_manager_get_dev_vibra (manager);
++
++  return FBD_IS_DEV_VIBRA (dev) && fbd_dev_vibra_get_effect_duration (dev, self->effect);
++}
++
++
++static void
++fbd_feedback_vibra_effect_finalize (GObject *object)
++{
++  FbdFeedbackVibraEffect *self = FBD_FEEDBACK_VIBRA_EFFECT (object);
++
++  g_clear_pointer (&self->effect, g_free);
++
++  G_OBJECT_CLASS (fbd_feedback_vibra_effect_parent_class)->finalize (object);
++}
++
++
++static void
++fbd_feedback_vibra_effect_class_init (FbdFeedbackVibraEffectClass *klass)
++{
++  GObjectClass *object_class = G_OBJECT_CLASS (klass);
++  FbdFeedbackBaseClass *base_class = FBD_FEEDBACK_BASE_CLASS (klass);
++  FbdFeedbackVibraClass *vibra_class = FBD_FEEDBACK_VIBRA_CLASS (klass);
++
++  object_class->finalize = fbd_feedback_vibra_effect_finalize;
++  object_class->set_property = fbd_feedback_vibra_effect_set_property;
++  object_class->get_property = fbd_feedback_vibra_effect_get_property;
++
++  base_class->is_available = fbd_feedback_vibra_effect_is_available;
++
++  vibra_class->start_vibra = fbd_feedback_vibra_effect_start_vibra;
++  vibra_class->end_vibra = fbd_feedback_vibra_effect_end_vibra;
++
++  /**
++   * FbdFeedbackVibraEffect:effect:
++   *
++   * The name of the effect.
++   */
++  props[PROP_EFFECT] =
++    g_param_spec_string ("effect", "", "",
++                         NULL,
++                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
++  /**
++   * FbdFeedbackVibraEffect:magnitude:
++   *
++   * The relative magnitude of the effect.
++   */
++  props[PROP_MAGNITUDE] =
++    g_param_spec_double ("magnitude", "", "",
++                         0, 1.0, 1.0,
++                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
++
++  g_object_class_install_properties (object_class, PROP_LAST_PROP, props);
++}
++
++
++static void
++fbd_feedback_vibra_effect_init (FbdFeedbackVibraEffect *self)
++{
++  self->magnitude = 1.0;
++}
++
++
++FbdFeedbackVibraEffect *
++fbd_feedback_vibra_effect_new (const char *effect, double magnitude)
++{
++  return g_object_new (FBD_TYPE_FEEDBACK_VIBRA_EFFECT,
++                       "effect", effect,
++                       "magnitude", magnitude,
++                       NULL);
++}
+diff --git a/src/fbd-feedback-vibra-effect.h b/src/fbd-feedback-vibra-effect.h
+new file mode 100644
+index 0000000..5ecb8a4
+--- /dev/null
++++ b/src/fbd-feedback-vibra-effect.h
+@@ -0,0 +1,20 @@
++/*
++ * Copyright (C) 2026 okhsunrog
++ *
++ * SPDX-License-Identifier: GPL-3.0+
++ */
++#pragma once
++
++#include "fbd-feedback-vibra.h"
++
++G_BEGIN_DECLS
++
++#define FBD_TYPE_FEEDBACK_VIBRA_EFFECT (fbd_feedback_vibra_effect_get_type())
++
++G_DECLARE_FINAL_TYPE (FbdFeedbackVibraEffect, fbd_feedback_vibra_effect, FBD,
++		      FEEDBACK_VIBRA_EFFECT,
++		      FbdFeedbackVibra);
++
++FbdFeedbackVibraEffect *fbd_feedback_vibra_effect_new (const char *effect, double magnitude);
++
++G_END_DECLS
+diff --git a/src/fbd-haptic-manager.c b/src/fbd-haptic-manager.c
+index d1fb3c3..5a342c5 100644
+--- a/src/fbd-haptic-manager.c
++++ b/src/fbd-haptic-manager.c
+@@ -12,6 +12,7 @@
+ #include "fbd-haptic-manager.h"
+ #include "fbd-feedback-base.h"
+ #include "fbd-feedback-profile.h"
++#include "fbd-feedback-vibra-effect.h"
+ #include "fbd-feedback-vibra-pattern.h"
+ 
+ #include <glib.h>
+@@ -28,7 +29,7 @@
+ struct _FbdHapticManager {
+   LfbGdbusFeedbackHapticSkeleton parent;
+ 
+-  FbdFeedbackVibraPattern       *vibra;
++  FbdFeedbackBase               *vibra;
+ };
+ 
+ static void fbd_feedback_manager_feedback_haptic_iface_init (LfbGdbusFeedbackHapticIface *iface);
+@@ -87,21 +88,12 @@ build_pattern (GVariant *pattern, GArray **out_magnitudes, GArray **out_duration
+ }
+ 
+ 
++/* Whether the profile and the device allow haptic for the app */
+ static gboolean
+-fbd_feedback_manager_handle_vibrate (LfbGdbusFeedbackHaptic *object,
+-                                     GDBusMethodInvocation  *invocation,
+-                                     const gchar            *app_id,
+-                                     GVariant               *pattern)
++haptic_allowed (const char *app_id)
+ {
+   FbdFeedbackManager *manager = fbd_feedback_manager_get_default ();
+-  FbdHapticManager *self = FBD_HAPTIC_MANAGER (object);
+-  FbdDevVibra *vibra_dev;
+   FbdFeedbackProfileLevel level;
+-  gboolean non_empty;
+-  g_autoptr (FbdFeedbackVibraPattern) fb = NULL;
+-  g_autoptr (GArray) magnitudes = NULL, durations = NULL;
+-
+-  g_debug ("Haptic triggered for %s", app_id);
+ 
+   level = fbd_feedback_manager_get_effective_level (manager,
+                                                     app_id,
+@@ -109,40 +101,88 @@ fbd_feedback_manager_handle_vibrate (LfbGdbusFeedbackHaptic *object,
+                                                     FALSE);
+   if (level < FBD_FEEDBACK_PROFILE_LEVEL_QUIET) {
+     g_debug ("Feedback level too low for haptic");
+-    lfb_gdbus_feedback_haptic_complete_vibrate (object, invocation, FALSE);
+-    return TRUE;
++    return FALSE;
+   }
+ 
+-  vibra_dev = fbd_feedback_manager_get_dev_vibra (manager);
+-  if (!vibra_dev) {
++  if (!fbd_feedback_manager_get_dev_vibra (manager)) {
+     g_debug ("No haptic device");
+-    lfb_gdbus_feedback_haptic_complete_vibrate (object, invocation, FALSE);
+-    return TRUE;
++    return FALSE;
+   }
+ 
+-  non_empty = build_pattern (pattern, &magnitudes, &durations);
+-  if (!non_empty) {
+-    g_debug ("Empty pattern, ending feedback");
+-    fbd_haptic_manager_end_feedback (self);
+-    g_clear_object (&self->vibra);
+-    lfb_gdbus_feedback_haptic_complete_vibrate (object, invocation, TRUE);
+-    return TRUE;
+-  }
++  return TRUE;
++}
+ 
+-  if (self->vibra)
+-    fbd_feedback_end (FBD_FEEDBACK_BASE (self->vibra));
+-  if (fbd_dev_vibra_is_busy (vibra_dev)) {
++
++/* Takes the place of the previous feedback of this interface but not of an event's */
++static gboolean
++run_feedback (FbdHapticManager *self, FbdFeedbackBase *feedback)
++{
++  FbdFeedbackManager *manager = fbd_feedback_manager_get_default ();
++
++  fbd_haptic_manager_end_feedback (self);
++  if (fbd_dev_vibra_is_busy (fbd_feedback_manager_get_dev_vibra (manager))) {
+     g_debug ("Haptic busy");
+-    /* If there's an event with haptic deny haptic pattern */
+-    lfb_gdbus_feedback_haptic_complete_vibrate (object, invocation, FALSE);
+-    return TRUE;
++    return FALSE;
+   }
+ 
+-  fb = fbd_feedback_vibra_pattern_new (magnitudes, durations);
+-  fbd_feedback_run (FBD_FEEDBACK_BASE (fb));
+-  self->vibra = g_steal_pointer (&fb);
++  fbd_feedback_run (feedback);
++  self->vibra = g_object_ref (feedback);
+ 
+-  lfb_gdbus_feedback_haptic_complete_vibrate (object, invocation, TRUE);
++  return TRUE;
++}
++
++
++static gboolean
++fbd_feedback_manager_handle_vibrate (LfbGdbusFeedbackHaptic *object,
++                                     GDBusMethodInvocation  *invocation,
++                                     const gchar            *app_id,
++                                     GVariant               *pattern)
++{
++  FbdHapticManager *self = FBD_HAPTIC_MANAGER (object);
++  gboolean success = FALSE;
++  g_autoptr (FbdFeedbackVibraPattern) fb = NULL;
++  g_autoptr (GArray) magnitudes = NULL, durations = NULL;
++
++  g_debug ("Haptic triggered for %s", app_id);
++
++  if (haptic_allowed (app_id)) {
++    if (build_pattern (pattern, &magnitudes, &durations)) {
++      fb = fbd_feedback_vibra_pattern_new (magnitudes, durations);
++      success = run_feedback (self, FBD_FEEDBACK_BASE (fb));
++    } else {
++      g_debug ("Empty pattern, ending feedback");
++      fbd_haptic_manager_end_feedback (self);
++      success = TRUE;
++    }
++  }
++
++  lfb_gdbus_feedback_haptic_complete_vibrate (object, invocation, success);
++  return TRUE;
++}
++
++
++static gboolean
++fbd_feedback_manager_handle_play_effect (LfbGdbusFeedbackHaptic *object,
++                                         GDBusMethodInvocation  *invocation,
++                                         const gchar            *app_id,
++                                         const gchar            *effect,
++                                         double                  magnitude)
++{
++  FbdHapticManager *self = FBD_HAPTIC_MANAGER (object);
++  gboolean success = FALSE;
++  g_autoptr (FbdFeedbackVibraEffect) fb = NULL;
++
++  g_debug ("Haptic effect '%s' triggered for %s", effect, app_id);
++
++  if (haptic_allowed (app_id)) {
++    fb = fbd_feedback_vibra_effect_new (effect, CLAMP (magnitude, 0.0, 1.0));
++    if (fbd_feedback_is_available (FBD_FEEDBACK_BASE (fb)))
++      success = run_feedback (self, FBD_FEEDBACK_BASE (fb));
++    else
++      g_debug ("No such effect");
++  }
++
++  lfb_gdbus_feedback_haptic_complete_play_effect (object, invocation, success);
+   return TRUE;
+ }
+ 
+@@ -151,6 +191,7 @@ static void
+ fbd_feedback_manager_feedback_haptic_iface_init (LfbGdbusFeedbackHapticIface *iface)
+ {
+   iface->handle_vibrate = fbd_feedback_manager_handle_vibrate;
++  iface->handle_play_effect = fbd_feedback_manager_handle_play_effect;
+ }
+ 
+ 
+@@ -195,6 +236,26 @@ fbd_haptic_manager_end_feedback (FbdHapticManager *self)
+   if (!self->vibra)
+     return;
+ 
+-  fbd_feedback_end (FBD_FEEDBACK_BASE (self->vibra));
++  fbd_feedback_end (self->vibra);
+   g_clear_object (&self->vibra);
+ }
++
++
++/**
++ * fbd_haptic_manager_set_device:
++ * @self: The haptic manager
++ * @dev:(nullable): The current haptic device
++ *
++ * Tell the clients which effects the device has
++ */
++void
++fbd_haptic_manager_set_device (FbdHapticManager *self, FbdDevVibra *dev)
++{
++  g_auto (GStrv) effects = NULL;
++
++  g_return_if_fail (FBD_IS_HAPTIC_MANAGER (self));
++
++  effects = dev ? fbd_dev_vibra_get_effects (dev) : g_new0 (char *, 1);
++  lfb_gdbus_feedback_haptic_set_effects (LFB_GDBUS_FEEDBACK_HAPTIC (self),
++                                         (const char * const *)effects);
++}
+diff --git a/src/fbd-haptic-manager.h b/src/fbd-haptic-manager.h
+index 3579184..009ea4a 100644
+--- a/src/fbd-haptic-manager.h
++++ b/src/fbd-haptic-manager.h
+@@ -6,6 +6,7 @@
+ 
+ #pragma once
+ 
++#include "fbd-dev-vibra.h"
+ #include "lfb-gdbus.h"
+ #include <glib-object.h>
+ 
+@@ -18,6 +19,7 @@ G_DECLARE_FINAL_TYPE (FbdHapticManager, fbd_haptic_manager, FBD, HAPTIC_MANAGER,
+ 
+ FbdHapticManager *fbd_haptic_manager_new          (void);
+ void              fbd_haptic_manager_end_feedback (FbdHapticManager *self);
++void              fbd_haptic_manager_set_device   (FbdHapticManager *self, FbdDevVibra *dev);
+ 
+ 
+ G_END_DECLS
+diff --git a/src/meson.build b/src/meson.build
+index cbf4868..3e81814 100644
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -31,6 +31,7 @@ if get_option('daemon')
+     'fbd-feedback-sound.c',
+     'fbd-feedback-theme.c',
+     'fbd-feedback-vibra.c',
++    'fbd-feedback-vibra-effect.c',
+     'fbd-feedback-vibra-pattern.c',
+     'fbd-feedback-vibra-periodic.c',
+     'fbd-feedback-vibra-rumble.c',
+diff --git a/tests/test-fbd-feedback-vibra.c b/tests/test-fbd-feedback-vibra.c
+index d0c14b8..cb5a599 100644
+--- a/tests/test-fbd-feedback-vibra.c
++++ b/tests/test-fbd-feedback-vibra.c
+@@ -8,6 +8,7 @@
+ 
+ #define GMOBILE_USE_UNSTABLE_API
+ #include "fbd-feedback-manager.h"
++#include "fbd-feedback-vibra-effect.h"
+ #include "fbd-feedback-vibra-pattern.h"
+ #include "fbd-feedback-vibra-periodic.h"
+ #include "fbd-feedback-vibra-rumble.h"
+@@ -54,6 +55,39 @@ test_fbd_feedback_vibra_rumble (void)
+ }
+ 
+ 
++static void
++test_fbd_feedback_vibra_effect (void)
++{
++  /* Create manager upfront so we can dispose it, otherwise creating
++   * any feedback would create it implicitly */
++  FbdFeedbackManager *manager = fbd_feedback_manager_get_default ();
++  g_autoptr (GError) err = NULL;
++  g_autoptr (JsonNode) node = NULL;
++  g_autofree char *effect = NULL;
++  GObject *object;
++  double magnitude;
++
++  node = json_from_string("{"
++                          " \"event-name\" : \"button-pressed\","
++                          " \"type\"       : \"VibraEffect\","
++                          " \"effect\"     : \"click\","
++                          " \"magnitude\"  : 0.7"
++                          "}", &err);
++  g_assert_no_error (err);
++
++  object = json_gobject_deserialize (FBD_TYPE_FEEDBACK_VIBRA_EFFECT, node);
++  g_object_get (object, "effect", &effect, "magnitude", &magnitude, NULL);
++
++  g_assert_cmpstr (effect, ==, "click");
++  g_assert_cmpfloat_with_epsilon (magnitude, 0.7, FLT_EPSILON);
++  /* There's no device here, so there are no effects either */
++  g_assert_false (fbd_feedback_is_available (FBD_FEEDBACK_BASE (object)));
++
++  g_assert_finalize_object (object);
++  g_assert_finalize_object (manager);
++}
++
++
+ static void
+ test_fbd_feedback_vibra_pattern (void)
+ {
+@@ -182,6 +216,7 @@ main (gint argc, gchar *argv[])
+   g_test_init (&argc, &argv, NULL);
+ 
+   g_test_add_func("/feedbackd/fbd/feedback-vibra/rumble", test_fbd_feedback_vibra_rumble);
++  g_test_add_func("/feedbackd/fbd/feedback-vibra/effect", test_fbd_feedback_vibra_effect);
+   g_test_add_func("/feedbackd/fbd/feedback-vibra/pattern", test_fbd_feedback_vibra_pattern);
+   g_test_add_func("/feedbackd/fbd/feedback-vibra/periodic", test_fbd_feedback_vibra_periodic);
+   g_test_add_func("/feedbackd/fbd/feedback-vibra/periodic/fallback",
+-- 
+2.56.1
+
