@@ -1,0 +1,42 @@
+# Android applications in Wayland windows: two projects side by side, to compare them.
+#  - apklayer: Android's native libraries and framework as host processes, dex code on a JVM, its
+#    own userspace binder. Runs as the user, needs nothing from the system.
+#  - droidloom: a whole Android 17 userspace (ART, system_server) in its own namespaces. Needs binder
+#    in the kernel (pkgs/nixos-kernel.config) and a root service.
+{ lib, pkgs, apklayer, ... }:
+
+let
+  layer = pkgs.callPackage "${apklayer}/nix/package.nix" { };
+  loom = pkgs.callPackage ../pkgs/droidloom { };
+in
+{
+  imports = [ "${apklayer}/nix/nixos-module.nix" ];
+
+  # Both start by hand while they are being tested: no Android in the background after boot.
+  programs.apklayer = {
+    enable = true;
+    package = layer;
+    manager = null;
+    daemon = false;
+    systemApps = false;
+  };
+
+  # packaging/nixos/module.nix of droidloom, without its NVIDIA part and the automatic start.
+  environment.systemPackages = [ loom pkgs.android-tools pkgs.e2fsprogs pkgs.iproute2 pkgs.iptables pkgs.nftables ];
+  systemd.packages = [ loom ];
+  services.udev.packages = [ loom ];
+  systemd.mounts = [ {
+    what = "${loom}/lib/droidloom";
+    where = "/usr/lib/droidloom";
+    type = "none";
+    options = "bind,ro";
+    wantedBy = [ "local-fs.target" ];
+    # A running Android keeps the files it started with.
+    mountConfig.LazyUnmount = true;
+  } ];
+  systemd.tmpfiles.rules = [ "L+ /usr/share/droidloom - - - - ${loom}/share/droidloom" ]
+    ++ map (name: "L+ /usr/bin/${name} - - - - ${loom}/bin/${name}")
+      [ "droidloom-applications" "droidloom-supervisor" "droidloom-wayland" "droidloomctl" ];
+  systemd.user.services.droidloom = { enableDefaultPath = false; restartIfChanged = false; };
+  systemd.services.droidloomd = { path = [ "/run/current-system/sw" ]; restartIfChanged = false; };
+}

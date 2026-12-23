@@ -1,0 +1,5 @@
+{
+  "base": { "version": "0.1.0-49", "hash": "sha256:40712a6eb1bcc451c8c4bdd2ca5b2951f845d041c4746a4bb2a07b3259b49473" },
+  "image": { "version": "0.1.0-71", "hash": "sha256:0479c22837432a001406273d3730bd6727a00afc41ae66dd0267324a57a95bcf" },
+  "runtime": { "version": "0.1.0-71", "hash": "sha256:b46ae7ef930742a9b7726c4deee1fecbebf1f01983014f9a0c7ff58df46b15ec" }
+}

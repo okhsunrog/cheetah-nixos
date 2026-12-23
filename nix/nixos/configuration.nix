@@ -47,7 +47,7 @@ in
   # The kernel has no FW_LOADER_COMPRESS: keep the files uncompressed.
   hardware.firmwareCompression = "none";
   nixpkgs.config.allowUnfreePredicate = pkg:
-    builtins.elem (lib.getName pkg) [ "linux-firmware" "cheetah-vendor-firmware-cp4a.tar" "cheetah-sensor-registry-cp4a.tar" "cheetah-camera-firmware-cp4a.tar" ];
+    builtins.elem (lib.getName pkg) [ "linux-firmware" "cheetah-vendor-firmware-cp4a.tar" "cheetah-sensor-registry-cp4a.tar" "cheetah-camera-firmware-cp4a.tar" "cheetah-gnss-firmware-cp4a.tar" ];
   # gs-decon takes the panel over from simpledrm and draws nothing until a KMS client commits;
   # fbdev=1 gives it the text console (Omamobile leaves it off: Plymouth/Hyprland start at once).
   boot.extraModprobeConfig = ''

@@ -25,6 +25,12 @@
       flake = false;
     };
     cheetah-shell.url = "github:okhsunrog/cheetah-shell";
+    # Android applications (nixos/android.nix), both under comparison. Their packages are built with
+    # our pkgs. droidloom's Android image is their release of the same commit (pkgs/droidloom).
+    apklayer = {
+      url = "github:erfanoabdi/apklayer";
+      flake = false;
+    };
     # The KM003C meter app (pkgs/km003c-slint.nix).
     km003c-rs = {
       url = "github:okhsunrog/km003c-rs";
@@ -37,7 +43,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, omamobile, linux-cheetah-74, linux-cheetah-mods, floppa-vpn, pocketboot, cheetah-shell, km003c-rs }:
+  outputs = { self, nixpkgs, omamobile, linux-cheetah-74, linux-cheetah-mods, floppa-vpn, pocketboot, cheetah-shell, km003c-rs, apklayer }:
     let
       build = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${build};
@@ -81,11 +87,15 @@
           km003c-slint = km003cSlint;
           pocketboot = pocketbootPkg;
           inherit extraKernelModules;
+          inherit apklayer;
+          gnssd = cross.callPackage ./pkgs/cheetah-gnssd.nix { };
         };
         modules = [
           ./nixos/configuration.nix
           floppa-vpn.nixosModules.default
           ./nixos/floppa.nix
+          ./nixos/android.nix
+          ./nixos/gnss.nix
           cheetah-shell.nixosModules.default
           {
             services.cheetah-shell = {

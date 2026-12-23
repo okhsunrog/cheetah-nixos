@@ -14,7 +14,10 @@ let
     pname = "cheetah-kernel-config";
     inherit version src;
     depsBuildBuild = [ buildPackages.stdenv.cc ];
-    nativeBuildInputs = with buildPackages; [ bison flex perl bc ];
+    nativeBuildInputs = with buildPackages; [ bison flex perl bc rustc-unwrapped rust-bindgen-unwrapped ];
+    # Kconfig offers RUST only with a toolchain that passes scripts/rust_is_available.sh.
+    # linuxManualConfig adds the same toolchain once the config has RUST=y.
+    RUST_LIB_SRC = buildPackages.rustPlatform.rustLibSrc;
     dontConfigure = true;
     buildPhase = ''
       runHook preBuild
