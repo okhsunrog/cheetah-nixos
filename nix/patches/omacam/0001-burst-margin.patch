@@ -1,0 +1,72 @@
+Bursts: leave out two frames after the exposure change
+
+libcamera reports the burst's exposure a frame before the main camera's sensor (S5KGN1) has it.
+HDR lowers the exposure, so the first frame of the burst was the brightest and sharpest, became
+the merge's reference, and every tile of it matched somewhere else in the other seven.
+
+diff --git a/crates/omacam-core/src/capture.rs b/crates/omacam-core/src/capture.rs
+index 293379f..ef76f08 100644
+--- a/crates/omacam-core/src/capture.rs
++++ b/crates/omacam-core/src/capture.rs
+@@ -65,6 +65,11 @@ pub const GAINS_STEADY: f64 = 0.03;
+ pub const BURST_WITHIN: f64 = 0.06;
+ /// Frames to wait for the camera to apply the burst's exposure.
+ pub const BURST_APPLY_MAX: u32 = 8;
++/// Frames to leave out once the metadata has the burst's exposure: the
++/// sensor can be a frame behind it. The old exposure is brighter, that
++/// frame looks the sharpest, and as the merge's reference it makes every
++/// tile match elsewhere.
++pub const BURST_APPLY_MARGIN: u32 = 2;
+ 
+ /// A burst: how many frames, how far under the settled exposure, and the
+ /// longest shutter a frame may have.
+@@ -171,6 +176,8 @@ enum State {
+         spec: BurstSpec,
+         target: (i32, f32),
+         waited: u32,
++        /// Frames left out since the metadata had the exposure.
++        margin: u32,
+         deadline: Instant,
+         first: Instant,
+         seen: u32,
+@@ -409,6 +416,7 @@ impl CaptureController {
+                 spec,
+                 target: (t, g),
+                 waited: 0,
++                margin: 0,
+                 deadline: now + STILL_TIMEOUT,
+                 first,
+                 seen,
+@@ -439,6 +447,7 @@ impl CaptureController {
+                 spec,
+                 target,
+                 waited,
++                margin,
+                 deadline,
+                 first,
+                 seen,
+@@ -452,6 +461,10 @@ impl CaptureController {
+                     }
+                     return Step::Discard;
+                 }
++                if *margin < BURST_APPLY_MARGIN {
++                    *margin += 1;
++                    return Step::Discard;
++                }
+                 let next = State::BurstKeep {
+                     spec: *spec,
+                     target: *target,
+@@ -861,6 +874,13 @@ mod tests {
+             c.on_still_frame(&settled(20_000, 2.0), ms(400)),
+             Step::Discard
+         );
++        // The metadata has the new one, the picture may not: left out too.
++        for i in 0..BURST_APPLY_MARGIN as u64 {
++            assert_eq!(
++                c.on_still_frame(&settled(10_000, 2.0), ms(410 + 10 * i)),
++                Step::Discard
++            );
++        }
+         // Three at the burst's exposure: two kept, the third ends the burst
+         // and the preview comes back at the settled exposure.
+         assert_eq!(

@@ -83,8 +83,23 @@ jq -e 'type == "array" and any(.[]; .type == "PipeWire:Interface:Node") and
 for stream in "$proc"/asound/card*/pcm*/sub*/status; do
     if grep -Eq '^state: (RUNNING|DRAINING)' "$stream"; then deny "ALSA stream"; fi
 done
-cameras=("$devices"/video* "$devices"/media*)
-if (( ${#cameras[@]} )) && fuser -s "${cameras[@]}"; then deny "camera or codec in use"; fi
+# WirePlumber (libcamera) keeps the nodes of the camera receivers open all the time. The receivers
+# have power only while a camera streams.
+nodes=()
+for node in "$devices"/video* "$devices"/media*; do
+    name=${node##*/}
+    case "$name" in
+        video*) parent=$sys/class/video4linux/$name/device ;;
+        *) parent=$(readlink -m "$sys/bus/media/devices/$name")/.. ;;
+    esac
+    driver=$(readlink -m "$parent/driver")
+    if [[ "${driver##*/}" == gs201-csis ]]; then
+        require_value "$parent/power/runtime_status" suspended
+    else
+        nodes+=("$node")
+    fi
+done
+if (( ${#nodes[@]} )) && fuser -s "${nodes[@]}"; then deny "camera or codec in use"; fi
 if pgrep -x 'nixos-rebuild|switch-to-syste|nix-collect-gar|fwupdtool|flashrom' >/dev/null; then
     deny "system maintenance"
 fi

@@ -50,7 +50,8 @@ case "${0##*/}" in
         else
             echo '[{"type":"PipeWire:Interface:Node","info":{"state":"suspended"}}]'
         fi ;;
-    fuser) [[ ${reason:-} == camera ]] ;;
+    # The camera receivers' nodes are always open: asking about them would keep the phone awake.
+    fuser) [[ ${reason:-} == camera || " $* " == */video3\ * || " $* " == */media1\ * ]] ;;
     pgrep) [[ ${reason:-} == update ]] ;;
     *) exit 2 ;;
 esac
@@ -67,7 +68,17 @@ echo 'not attached' >"$sys/class/udc/ctrl/state"
 echo device >"$sys/class/usb_role/port/role"
 echo 0 >"$sys/class/power_supply/max77759-charger/online"
 echo 0 >"$sys/class/power_supply/pca9468-charger/online"
-touch "$devices/video0"
+touch "$devices"/{video0,media0,video3,media1}
+codec=$sys/devices/codec csis=$sys/devices/csis
+mkdir -p "$sys"/{class/video4linux/video{0,3},bus/media/devices,drivers/{s5p-mfc,gs201-csis}} \
+    "$codec"/{media0,power} "$csis"/{media1,power}
+ln -s "$sys/drivers/s5p-mfc" "$codec/driver"
+ln -s "$sys/drivers/gs201-csis" "$csis/driver"
+ln -s "$codec" "$sys/class/video4linux/video0/device"
+ln -s "$csis" "$sys/class/video4linux/video3/device"
+ln -s "$codec/media0" "$sys/bus/media/devices/media0"
+ln -s "$csis/media1" "$sys/bus/media/devices/media1"
+echo suspended >"$csis/power/runtime_status"
 refuse() {
     if bash guard.sh request >"$work/status" 2>&1 || [[ -e "$record" ]]; then
         echo "Unexpected suspend while testing $1" >&2
@@ -131,6 +142,12 @@ reason=unavailable refuse unknown 'cannot query PipeWire'
 reason=block refuse inhibitor 'sleep inhibitor'
 reason=call refuse call 'call present'
 reason=camera refuse camera 'camera or codec'
+echo active >"$csis/power/runtime_status"
+refuse stream 'runtime_status is active'
+# a receiver driver without runtime PM
+echo unsupported >"$csis/power/runtime_status"
+refuse receiver 'runtime_status is unsupported'
+echo suspended >"$csis/power/runtime_status"
 reason=update refuse maintenance 'system maintenance'
 reason=lit refuse race 'is 0'
 echo 1 >"$panel"

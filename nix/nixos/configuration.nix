@@ -9,7 +9,7 @@ let
   keys = lib.splitString "\n" (lib.removeSuffix "\n" (builtins.readFile ../keys/authorized_keys));
 in
 {
-  imports = [ ./powerd.nix ./sleep.nix ./device.nix ./thermal.nix ./rootfs-image.nix ./boot-success.nix ./hardware.nix ./phosh.nix ./audio.nix ./sensors.nix ./browser.nix ];
+  imports = [ ./powerd.nix ./sleep.nix ./device.nix ./thermal.nix ./rootfs-image.nix ./boot-success.nix ./hardware.nix ./phosh.nix ./audio.nix ./sensors.nix ./browser.nix ./camera.nix ];
 
   system.stateVersion = "26.05";
   nixpkgs.hostPlatform = "aarch64-linux";
@@ -35,13 +35,19 @@ in
   # Stages T1/T2a (gnss-pmic-test, thermal-ntc-readonly-test) passed 2026-12-12.
   # USB host, stage 2 (overlays/usb-host-internal, kernel branch usb-host): the charger's
   # internal boost as VBUS, dual-role with Try.SNK (tested 2026-12-13 with a KM003C and the laptop).
-  cheetah.boot.dtbOverlays = [ "thermal-ntc-test" "thermal-virtual-skin" "thermal-skin-policy" "usb-host-internal" "usb3" "odpm" "idle-power" "wifi-power" "battery-limiter" "decon-afbc" "cpu-pmu" ];
+  # Cameras (Omamobile's, nixos/camera.nix): the ultrawide on CSIS link 2, main, front, telephoto
+  # and the ultrawide's lens. Not together with camera-pwr-test, which has the same devices.
+  cheetah.boot.dtbOverlays = [
+    "thermal-ntc-test" "thermal-virtual-skin" "thermal-skin-policy" "usb-host-internal" "usb3"
+    "odpm" "idle-power" "wifi-power" "battery-limiter"
+    "camera-stream-link2" "camera-main" "camera-front" "camera-tele" "camera-uw-lens"
+  ];
   hardware.enableRedistributableFirmware = false;
   hardware.firmware = [ (pkgs.callPackage ../pkgs/firmware.nix { }) ];
   # The kernel has no FW_LOADER_COMPRESS: keep the files uncompressed.
   hardware.firmwareCompression = "none";
   nixpkgs.config.allowUnfreePredicate = pkg:
-    builtins.elem (lib.getName pkg) [ "linux-firmware" "cheetah-vendor-firmware-cp4a.tar" "cheetah-sensor-registry-cp4a.tar" ];
+    builtins.elem (lib.getName pkg) [ "linux-firmware" "cheetah-vendor-firmware-cp4a.tar" "cheetah-sensor-registry-cp4a.tar" "cheetah-camera-firmware-cp4a.tar" ];
   # gs-decon takes the panel over from simpledrm and draws nothing until a KMS client commits;
   # fbdev=1 gives it the text console (Omamobile leaves it off: Plymouth/Hyprland start at once).
   boot.extraModprobeConfig = ''

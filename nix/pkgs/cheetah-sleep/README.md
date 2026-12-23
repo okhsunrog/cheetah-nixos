@@ -17,8 +17,8 @@ module default is `"s2idle"` (`SuspendState=freeze`). Set it to
 The boot parameter keeps the kernel on s2idle until an explicit selection.
 The watcher does not write to /sys/power/state or change the charger guard.
 The service honours logind sleep inhibitors. It checks SSH on port 22,
-attached USB partners and hosts, charger presence, media streams, open
-camera or codec devices, ModemManager call objects and common maintenance
+attached USB partners and hosts, charger presence, media streams, streaming
+cameras, open codec devices, ModemManager call objects and common maintenance
 processes. These are conservative checks. Use an explicit inhibitor for
 work that must continue, including new call stacks and updates.
 

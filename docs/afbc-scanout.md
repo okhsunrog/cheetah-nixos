@@ -28,8 +28,8 @@ Without new frames nothing changes: the panel shows its own memory then.
 ## How it was checked
 
 DECON's DSI interface sums up each frame that goes out. `gs-decon` gives that through DRM's CRC files
-(`/sys/kernel/debug/dri/2/crtc-0/crc`, registers from `nix/overlays/decon-afbc.dtso`). Sixteen pictures, noise
-among them, had the same sums from linear and compressed buffers, with no decoder errors.
+(`/sys/kernel/debug/dri/2/crtc-0/crc`). Sixteen pictures, noise among them, had the same sums from linear and
+compressed buffers, with no decoder errors.
 
 The display's dithering has four phases, so one still picture has four sums. Compare all four. A first try with one
 sum per picture gave differences that were only the phase, and led to a wrong guess about a register.

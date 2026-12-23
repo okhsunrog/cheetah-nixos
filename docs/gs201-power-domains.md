@@ -10,7 +10,7 @@ turned one off. Now 16 of them belong to genpd and are off while their block is 
 | g3d, embedded_g3d | Off 50 ms after the last GPU job (`panthor` autosuspend) |
 | mfc | Off without an open instance (`s5p-mfc` powers it with the first and loads its firmware again) |
 | bo | Off 100 ms after the last AV1 frame (`bigocean`) |
-| csis | Off until the camera overlay is loaded. **Not tested with the camera**, which the NixOS system does not start |
+| csis | On while a camera streams ([camera.md](camera.md)) |
 | pdp, ipp, g3aa, itp, dns, mcsc, gdc, tnr, g2d, tpu, aur | No user, off after boot |
 | hsi0 | `clk-gs201-hsi0.c`, off without USB |
 | disp, dpu | On. Panel self refresh and DECON hibernation first |
