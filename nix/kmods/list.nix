@@ -11,6 +11,8 @@
   { dir = "drivers/devfreq"; obj = "gs201-mif-devfreq"; }
   # the GPU's clock follows its load instead of jumping to the top (nixos/hardware.nix)
   { dir = "drivers/devfreq"; obj = "governor_gpu_load"; }
+  # CPU clocks up for a tap and while an application starts (nixos/hardware.nix)
+  { dir = "drivers/cpufreq"; obj = "cpu-burst"; }
   # slows the GPU and the CPUs down when the battery sags (overlays/battery-limiter.dtso)
   { dir = "drivers/soc/samsung"; obj = "gs201-bcl"; }
 ]

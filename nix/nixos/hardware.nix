@@ -92,6 +92,8 @@ in
   '';
 
   services.udev.extraRules = ''
+    # The shell asks for higher CPU clocks while an application starts.
+    KERNEL=="cpu-burst", GROUP="video", MODE="0660"
     # The GPU aims at being busy for 65 % of the time, looked at every 25 ms. Panthor's own
     # choice jumps to 848 MHz at 45 %, and the memory clock follows.
     ACTION=="add", SUBSYSTEM=="devfreq", KERNEL=="28000000.gpu", ATTR{governor}="gpu_load", ATTR{polling_interval}="25"
@@ -123,7 +125,7 @@ in
 
   # USB across unplugs: TCPM (tcpci_maxim) connects the MAX77759's USB2 data switch on every
   # attach; Omamobile's polling usb-rescue workaround is gone (it could race TCPM for 0x93).
-  boot.kernelModules = [ "i2c-dev" ];
+  boot.kernelModules = [ "i2c-dev" "cpu-burst" ];
   # Older slot-B device trees enable USI15 for the flash LED but omit the
   # wireless receiver. Do not instantiate it twice with a generation DTB.
   systemd.services.cheetah-qi = {

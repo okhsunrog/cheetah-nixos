@@ -1,4 +1,4 @@
-# How the GPU and the memory choose their clocks
+# How the GPU, the memory and the CPUs choose their clocks
 
 Measured 2026-12-22 and 23. The power is the sum of the memory, GPU, CPU and `VDD_INT` rails from the PMICs' energy
 counters. Before that, both clocks went much higher than the work needed.
@@ -58,6 +58,38 @@ events, so `perf` works next to them. `max_slowdown=0` in `/sys/module/gs201_mif
 
 The driver polls with an ordinary timer now. The deferrable one let a CPU run with 421 MHz memory for up to 0.4 s,
 and idle power is the same (932 against 933 mW, all rails).
+
+## CPUs
+
+`schedutil` follows the load, so it learns of a burst of work only while it runs. The first opening of the shell's
+Settings took 133 ms of CPU, and 31 ms with the clocks held at the top. Android raises the clocks of an application
+that starts for up to 5 s (`LAUNCH` in Google's `powerhint-cheetah.json`: 75 % of the capacity, by `uclamp`).
+
+`cpu-burst` (kernel branch, `drivers/cpufreq`) puts a floor of 75 % of each cluster's highest allowed clock under them:
+
+- for 150 ms from a touch, and again from the end of a tap. A finger that moves on ends it: scrolling is even work and
+  gains nothing;
+- for as long as a program asks through `/dev/cpu-burst`. The shell does from the tap on an icon until 1 s after the
+  window is there, for 5 s at most. The floor ends with the file, if the shell goes.
+
+Limits from heat, the battery or the power profile stay above the floor.
+
+| Floor while a browser starts and loads a page, median of 8 | Time, s | Energy, J |
+|---|---|---|
+| None | 1.50 | 2.20 |
+| 60 % | 1.34 | 2.13 |
+| **75 %** | 1.29 | 2.16 |
+| 75 %, memory at 3172 MHz | 1.23 | 2.29 |
+| 100 % | 1.10 | 3.22 |
+
+The work is over sooner and the CPUs sleep, so up to 75 % the floor costs nothing. At the top the voltage does.
+
+| | Without | With |
+|---|---|---|
+| Tap in Chromium until the page has changed | 154 ms | 96 ms |
+| Tap until Calculator shows its window | 516 ms | 390 ms, +0.12 J |
+| Chromium scrolls | 801 mW | 804–810 mW |
+| Five taps a second that do nothing | 129–131 mW | 155–158 mW |
 
 ## Not worth it
 
