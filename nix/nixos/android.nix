@@ -11,6 +11,7 @@ let
       ../patches/apklayer/0001-network-security-config-before-oncreate.patch
       ../patches/apklayer/0002-install-confirmation-by-session.patch
       ../patches/apklayer/0003-fortified-fwrite-stream.patch
+      ../patches/apklayer/0004-density-before-oncreate.patch
     ];
   });
   loom = pkgs.callPackage ../pkgs/droidloom { };
@@ -45,6 +46,12 @@ in
   systemd.tmpfiles.rules = [ "L+ /usr/share/droidloom - - - - ${loom}/share/droidloom" ]
     ++ map (name: "L+ /usr/bin/${name} - - - - ${loom}/bin/${name}")
       [ "droidloom-applications" "droidloom-supervisor" "droidloom-wayland" "droidloomctl" ];
+  # It needs the session's compositor, and has nothing to do for root's logins.
+  systemd.user.services.apklayer-system-apps = {
+    wantedBy = lib.mkForce [ "graphical-session.target" ];
+    after = [ "graphical-session.target" ];
+    unitConfig.ConditionUser = "!@system";
+  };
   systemd.user.services.droidloom = { enableDefaultPath = false; restartIfChanged = false; };
   systemd.services.droidloomd = { path = [ "/run/current-system/sw" ]; restartIfChanged = false; };
 }

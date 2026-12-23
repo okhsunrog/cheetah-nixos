@@ -1,0 +1,34 @@
+From: okhsunrog <me@okhsunrog.dev>
+Subject: [PATCH] The display's density before the app's first code
+
+Until the window's first configure an app process had density 1.0 (Robolectric's default display), also
+in Application.onCreate and in processes without a window. Android gives every process the display's
+density from the start, and a map library read it once in onCreate: its labels and lines were drawn at a
+third of their size on a 480 dpi phone. The instance's ro.sf.lcd_density has the value already.
+
+---
+diff -ru c/a/runtime/host/java/apklayer/host/HostConfiguration.java c/b/runtime/host/java/apklayer/host/HostConfiguration.java
+--- a/runtime/host/java/apklayer/host/HostConfiguration.java
++++ b/runtime/host/java/apklayer/host/HostConfiguration.java
+@@ -21,11 +21,20 @@
+     /** The configuration bits the host settings change (what decides whether an activity handles the change itself or is recreated). */
+     static final int SETTINGS_CHANGES = android.content.pm.ActivityInfo.CONFIG_UI_MODE | android.content.pm.ActivityInfo.CONFIG_LOCALE
+             | android.content.pm.ActivityInfo.CONFIG_LAYOUT_DIRECTION | android.content.pm.ActivityInfo.CONFIG_FONT_SCALE;
+-    private static String size = "w480dp-h800dp";
++    private static String size = "w480dp-h800dp" + displayDensity();
+     private static Bundle settings = new Bundle();
+     private static android.graphics.Rect screen;
+     private static int refreshMhz;
+ 
++    /**
++     * The display's density (ro.sf.lcd_density, cli/stack.cpp) as a qualifier until the window gives its own: on a device the first code of an app
++     * finds it, and some read it once (a map library its labels' scale, in Application.onCreate, at 1.0 without this).
++     */
++    private static String displayDensity() {
++        int dpi = android.os.SystemProperties.getInt("ro.sf.lcd_density", 0);
++        return dpi > 0 && dpi != 160 ? "-" + dpi + "dpi" : "";
++    }
++
+     /** The instance's colour scheme; null when the host has none (no portal). */
+     static Boolean night() { return settings.containsKey("night") ? settings.getBoolean("night") : null; }
+ 
