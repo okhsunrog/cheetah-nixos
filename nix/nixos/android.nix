@@ -3,7 +3,7 @@
 #    own userspace binder. Runs as the user, needs nothing from the system.
 #  - droidloom: a whole Android 17 userspace (ART, system_server) in its own namespaces. Needs binder
 #    in the kernel (pkgs/nixos-kernel.config) and a root service.
-{ lib, pkgs, apklayer, ... }:
+{ lib, pkgs, cross, apklayer, ... }:
 
 let
   layer = (pkgs.callPackage "${apklayer}/nix/package.nix" { }).overrideAttrs (old: {
@@ -14,7 +14,9 @@ let
       ../patches/apklayer/0004-density-before-oncreate.patch
     ];
   });
-  loom = pkgs.callPackage ../pkgs/droidloom { };
+  loom = pkgs.callPackage ../pkgs/droidloom {
+    droidloom-wayland = cross.callPackage ../pkgs/droidloom/wayland.nix { };
+  };
 in
 {
   imports = [ "${apklayer}/nix/nixos-module.nix" ];
@@ -28,6 +30,9 @@ in
     # Settings, the WebView and the content providers: apps look for them (a store
     # opens the "install unknown apps" screen of Settings, and gives up without it).
     systemApps = true;
+    # Each app is its own user, with an empty home and its own data. Without it an app can read
+    # everything the phone's user can.
+    sandbox = { enable = true; users = [ "okhsunrog" ]; };
   };
 
   # packaging/nixos/module.nix of droidloom, without its NVIDIA part and the automatic start.

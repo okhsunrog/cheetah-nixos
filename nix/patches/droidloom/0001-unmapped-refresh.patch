@@ -1,0 +1,135 @@
+From: okhsunrog <me@okhsunrog.dev>
+Subject: [PATCH] An unmapped task takes the refresh rate all outputs share
+
+Without a window Android's display had 60 Hz. The first application reads that while it starts, before its
+window is mapped, and some keep it: a map application on a 120 Hz panel panned at 60 fps until it was
+started again beside another window. When the outputs differ it stays at 60 Hz: an unrelated faster monitor
+must not drive Android's cadence.
+
+---
+diff --git a/docs/architecture.md b/docs/architecture.md
+index 3e10a3b..7681e5c 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -404,7 +404,7 @@ empty damage means unchanged content.
+ Each native task's refresh follows its entered Wayland outputs, with the
+ presentation-feedback output taking precedence when a window spans monitors.
+ Before feedback, the most recently entered known output supplies cadence;
+-unmapped tasks default to 60 Hz. Enter, leave, hotplug, and mode changes update
++unmapped tasks take the rate all outputs share, or 60 Hz when they differ. Enter, leave, hotplug, and mode changes update
+ cadence without replacing the configure's target allocation generation.
+ Android's headless bootstrap uses the fastest active task's cadence to support
+ the shared scheduler without selecting an unrelated faster monitor.
+diff --git a/graphics/droidloom-wayland/src/main.rs b/graphics/droidloom-wayland/src/main.rs
+index 0943e8b..0fb5038 100644
+--- a/graphics/droidloom-wayland/src/main.rs
++++ b/graphics/droidloom-wayland/src/main.rs
+@@ -648,9 +648,19 @@ impl App {
+         })
+     }
+ 
++    /// The refresh of a task that is on no output yet: an app may read it once
++    /// while it starts, before its window is mapped.
++    fn unmapped_refresh_millihz(&self) -> u32 {
++        agreed_refresh(
++            self.output_state
++                .outputs()
++                .map(|output| self.output_refresh_millihz(&output)),
++        )
++    }
++
+     fn task_refresh_millihz(&self, object: TaskObjectId) -> u32 {
+         let Some(task) = self.tasks.get(&object) else {
+-            return 60_000;
++            return self.unmapped_refresh_millihz();
+         };
+         if task.package == BOOTSTRAP_PACKAGE {
+             // Android's shared scheduler must accommodate active task outputs,
+@@ -665,13 +675,14 @@ impl App {
+                 })
+                 .map(|(object, _)| self.task_refresh_millihz(*object))
+                 .max()
+-                .unwrap_or(60_000);
++                .unwrap_or_else(|| self.unmapped_refresh_millihz());
+         }
+         select_surface_refresh(
+             &task.entered_outputs,
+             task.presentation_output.as_ref(),
+             |output| self.output_refresh_millihz(output),
+         )
++        .unwrap_or_else(|| self.unmapped_refresh_millihz())
+     }
+ 
+     /// The rates the task's output switches between without a modeset; the
+@@ -5140,16 +5151,24 @@ fn listener_would_block(error: &EndpointListenerError) -> bool {
+     )
+ }
+ 
++/// The refresh every known output has, 60 Hz when they differ or none is known:
++/// an unrelated faster monitor must not drive Android's cadence.
++fn agreed_refresh(rates: impl IntoIterator<Item = Option<u32>>) -> u32 {
++    let mut rates = rates.into_iter().flatten();
++    rates
++        .next()
++        .filter(|first| rates.all(|rate| rate == *first))
++        .unwrap_or(60_000)
++}
++
+ // Use the presentation clock's output when known. Until feedback arrives,
+-// the most recently entered output is deterministic; unmapped tasks use 60 Hz.
++// the most recently entered output is deterministic; an unmapped task has none.
+ fn select_surface_refresh<T: PartialEq>(
+     entered: &[T],
+     presented: Option<&T>,
+     mut refresh: impl FnMut(&T) -> Option<u32>,
+-) -> u32 {
+-    select_surface_output(entered, presented, &mut refresh)
+-        .and_then(refresh)
+-        .unwrap_or(60_000)
++) -> Option<u32> {
++    select_surface_output(entered, presented, &mut refresh).and_then(refresh)
+ }
+ 
+ /// The output whose refresh a surface takes: where it is presented, else the
+@@ -5279,6 +5298,15 @@ mod tests {
+         );
+     }
+ 
++    #[test]
++    fn unmapped_tasks_take_the_refresh_the_outputs_agree_on() {
++        assert_eq!(agreed_refresh([Some(120_000)]), 120_000);
++        assert_eq!(agreed_refresh([Some(120_000), None, Some(120_000)]), 120_000);
++        assert_eq!(agreed_refresh([Some(240_000), Some(143_973)]), 60_000);
++        assert_eq!(agreed_refresh([None]), 60_000);
++        assert_eq!(agreed_refresh([]), 60_000);
++    }
++
+     #[test]
+     fn refresh_tracks_surface_membership_presentation_moves_and_mode_changes() {
+         let mode = |output: &u8| match output {
+@@ -5286,17 +5314,17 @@ mod tests {
+             2 => Some(143_973),
+             _ => None,
+         };
+-        assert_eq!(select_surface_refresh(&[2], None, mode), 143_973);
+-        assert_eq!(select_surface_refresh(&[1, 2], Some(&1), mode), 240_000);
+-        assert_eq!(select_surface_refresh(&[1, 2], Some(&2), mode), 143_973);
+-        assert_eq!(select_surface_refresh(&[2], Some(&1), mode), 143_973);
+-        assert_eq!(select_surface_refresh(&[1, 2], None, mode), 143_973);
++        assert_eq!(select_surface_refresh(&[2], None, mode), Some(143_973));
++        assert_eq!(select_surface_refresh(&[1, 2], Some(&1), mode), Some(240_000));
++        assert_eq!(select_surface_refresh(&[1, 2], Some(&2), mode), Some(143_973));
++        assert_eq!(select_surface_refresh(&[2], Some(&1), mode), Some(143_973));
++        assert_eq!(select_surface_refresh(&[1, 2], None, mode), Some(143_973));
+         assert_eq!(
+             select_surface_refresh(&[2], Some(&2), |_| Some(120_000)),
+-            120_000
++            Some(120_000)
+         );
+-        assert_eq!(select_surface_refresh(&[2], Some(&2), |_| None), 60_000);
+-        assert_eq!(select_surface_refresh(&[], Some(&1), mode), 60_000);
++        assert_eq!(select_surface_refresh(&[2], Some(&2), |_| None), None);
++        assert_eq!(select_surface_refresh(&[], Some(&1), mode), None);
+     }
+ 
+     #[test]

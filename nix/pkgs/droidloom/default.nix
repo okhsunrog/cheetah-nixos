@@ -3,7 +3,7 @@
 # release.json: the packages of its commit d2ceea0fa ("Package release 71"). They were checked
 # against the project's signing key AE4108FA5E91E26BE0EE331E0F5B3AD16E023091.
 { lib, stdenv, fetchurl, autoPatchelfHook, coreutils, libarchive, libdrm, libgbm, libgcc
-, libxkbcommon, pipewire, systemd, vulkan-loader, wayland }:
+, libxkbcommon, pipewire, systemd, vulkan-loader, wayland, droidloom-wayland }:
 
 let
   release = lib.importJSON ./release.json;
@@ -46,6 +46,8 @@ stdenv.mkDerivation {
       bsdtar -xf $archive -C $out --strip-components=1 usr
     done
     rm -rf $out/share/libalpm
+    # ours, from source with patches: wayland.nix
+    install -m755 ${droidloom-wayland}/bin/droidloom-wayland $out/bin/droidloom-wayland
     ln -s ${base}/lib/droidloom/images/images/*.img $out/lib/droidloom/images/images/
     for f in $out/lib/systemd/*/*.service $out/share/denial/widget-providers/droidloom/provider.json; do
       [ -f "$f" ] || continue
