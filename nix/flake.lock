@@ -3,11 +3,11 @@
     "apklayer": {
       "flake": false,
       "locked": {
-        "lastModified": 1798057852,
-        "narHash": "sha256-ipaJSr8+X3bMfb+6cZx7toDz53sHh3hfrFFv8yvTPlA=",
+        "lastModified": 1798059480,
+        "narHash": "sha256-nv2NlniPW6QoVyFvq8YH7lahsKueDMvmm7EkSjODUmg=",
         "owner": "erfanoabdi",
         "repo": "apklayer",
-        "rev": "5964782d430fa5d1493b446267a69996bc1d7bcd",
+        "rev": "0224be8f67ba28e7d5dd2de14778ee309c1d0ed9",
         "type": "github"
       },
       "original": {

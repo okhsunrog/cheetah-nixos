@@ -6,7 +6,13 @@
 { lib, pkgs, apklayer, ... }:
 
 let
-  layer = pkgs.callPackage "${apklayer}/nix/package.nix" { };
+  layer = (pkgs.callPackage "${apklayer}/nix/package.nix" { }).overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [
+      ../patches/apklayer/0001-network-security-config-before-oncreate.patch
+      ../patches/apklayer/0002-install-confirmation-by-session.patch
+      ../patches/apklayer/0003-fortified-fwrite-stream.patch
+    ];
+  });
   loom = pkgs.callPackage ../pkgs/droidloom { };
 in
 {
@@ -18,7 +24,9 @@ in
     package = layer;
     manager = null;
     daemon = false;
-    systemApps = false;
+    # Settings, the WebView and the content providers: apps look for them (a store
+    # opens the "install unknown apps" screen of Settings, and gives up without it).
+    systemApps = true;
   };
 
   # packaging/nixos/module.nix of droidloom, without its NVIDIA part and the automatic start.
