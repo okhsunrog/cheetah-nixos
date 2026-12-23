@@ -78,7 +78,7 @@ and loaded again in one boot, 536, 526 and 513 mW while the phone cooled down.
   sensor ends in the middle of a frame. The counter counts interrupts, not frames.
 - Autofocus completes on the three back cameras.
 
-Not checked: the picture of the front camera (it lay on the table), a video call, moving subjects.
+Not checked: a video call, moving subjects.
 
 ## Known problems
 
