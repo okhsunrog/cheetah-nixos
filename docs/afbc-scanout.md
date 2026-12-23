@@ -46,6 +46,5 @@ has been seen yet.
 
 A heavy shader runs 1.47 times faster at 848 MHz. A simple frame does not: it waits for memory.
 
-Open: Panthor's governor jumps to the top clock once the GPU is busy for 45 % of the time, and takes the memory
-clock with it. With the higher ceiling that costs more than before. See cheetah-shell's
-`docs/vulkan-composition.md`.
+The higher ceiling costs nothing in ordinary use since the GPU's clock follows its load:
+[gpu-memory-governors.md](gpu-memory-governors.md).

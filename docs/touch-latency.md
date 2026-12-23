@@ -18,9 +18,13 @@ local page with 400 cards, a drag at 2000 px/s.
 So about 75 ms are Chromium's, of which 26 are the distance it wants before it calls a touch a scroll. Not
 looked into further.
 
-`gs201-mif-devfreq` does it now, for every touch: `touch_khz` (2028000) and `touch_ms` (500) in
+`gs201-mif-devfreq` does it now, for every touch: `touch_khz` and `touch_ms` (500) in
 `/sys/module/gs201_mif_devfreq/parameters`, and the GPU for 150 ms. In use: 78 ms, against 97 with it off in
 the same session.
+
+Since 2026-12-23 `touch_khz` is 1352000, not 2028000. Flings that follow each other kept the memory at 2028 MHz for
+three quarters of the time, which cost about 100 mW. Medians in the same session: 76 ms at 2028 MHz
+(18 touches), 76 at 1352 (12), 78.5 at 1014 (6). See [gpu-memory-governors.md](gpu-memory-governors.md).
 
 Once scrolling runs, 99% of the frames come on time. Hitches of 60 to 80 ms were seen only on the first pass
 over new parts of a real page.

@@ -77,6 +77,8 @@ in
     blacklist gpio_max77759
     # The GPU's top level, as on stock. The clock is read-only without this option.
     options clk_acpm gs201_gpu_max_khz=848000
+    # The governor has to be there when the GPU's devfreq device appears (udev rule below).
+    softdep panthor pre: governor_gpu_load
     # MIF DVFS waits for the display's floor, so it can't drop under the boot splash.
     softdep gs201_mif_devfreq pre: gs_decon
     # Charge limit: hold at 80 %, charge again from 75 % (the system runs from the input
@@ -90,6 +92,9 @@ in
   '';
 
   services.udev.extraRules = ''
+    # The GPU aims at being busy for 65 % of the time, looked at every 25 ms. Panthor's own
+    # choice jumps to 848 MHz at 45 %, and the memory clock follows.
+    ACTION=="add", SUBSYSTEM=="devfreq", KERNEL=="28000000.gpu", ATTR{governor}="gpu_load", ATTR{polling_interval}="25"
     ACTION=="add", SUBSYSTEM=="backlight", KERNEL=="1c2c0000.dsi.0", RUN+="${pkgs.coreutils}/bin/chgrp video /sys%p/brightness", RUN+="${pkgs.coreutils}/bin/chmod g+w /sys%p/brightness"
     ACTION=="add", SUBSYSTEM=="backlight", KERNEL=="1c2c0000.dsi.0", TEST=="sunlight_boost", RUN+="${pkgs.coreutils}/bin/chgrp video /sys%p/sunlight_boost", RUN+="${pkgs.coreutils}/bin/chmod g+w /sys%p/sunlight_boost"
     # Storage guard, continued after the initramfs: the main LUN's whole-disk node stays

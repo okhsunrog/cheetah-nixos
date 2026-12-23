@@ -141,10 +141,10 @@
     "linux-cheetah-mods": {
       "flake": false,
       "locked": {
-        "lastModified": 1797956908,
-        "narHash": "sha256-sPYfF+Ze45yHZNjY5p6xsk67dUWVVBABqWkGpHn+0+U=",
+        "lastModified": 1797984876,
+        "narHash": "sha256-HgBJdvtkatzSJDqfFnDCb/V/4H5ZM+nFkw9G+NC8+aI=",
         "ref": "cheetah-7.4",
-        "rev": "59a6c3663a480a5e772e4797a7e79ada4e409443",
+        "rev": "21474289e0f28fffe2a8910155825fb99fa65623",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/okhsunrog/linux-cheetah"
