@@ -1,5 +1,8 @@
-//! cheetah-keys: opens the phone's encrypted directories. For now they open
-//! by themselves when the phone starts (docs/encryption.md).
+//! cheetah-keys: opens the phone's encrypted directories (docs/encryption.md).
+//!
+//! Two keys, as on Android: `device` for what the system needs before anybody
+//! has touched the phone, `user` for the user's files. For now both open by
+//! themselves at boot; a PIN will be for the second one.
 
 mod fscrypt;
 mod titan;
@@ -13,52 +16,100 @@ use std::thread::sleep;
 use std::time::Duration;
 
 use titan::Titan;
-use vault::{Master, Phrase, Vault, forget};
+use vault::{Master, Phrase, Vault, forget, random};
 use zeroize::Zeroizing;
 
 const USAGE: &str = "\
-cheetah-keys init             a new key; prints the recovery phrase, once
-cheetah-keys unlock           opens the directories with the Titan M2
-cheetah-keys recover          the same with the recovery phrase, from standard input
-cheetah-keys lock             closes them
-cheetah-keys protect DIR      encrypts whatever is put into the empty DIR
-cheetah-keys renew            another secret in another slot; the old one is destroyed
-cheetah-keys renew phrase     the same when the Titan M2 has lost its secret: with the phrase
+cheetah-keys init KEY           a new key; the first one prints the recovery phrase, once,
+                                the second one takes the same phrase from standard input
+cheetah-keys unlock [KEY]       opens the directories with the Titan M2
+cheetah-keys recover [KEY]      the same with the recovery phrase, from standard input
+cheetah-keys lock KEY           closes them
+cheetah-keys protect KEY DIR    encrypts whatever is put into the empty DIR
+cheetah-keys renew [KEY]        another secret in another slot; the old one is destroyed
+cheetah-keys renew-by-phrase [KEY]
+                                the same when the Titan M2 has lost its secret
 cheetah-keys status
 
-CHEETAH_KEYS_VAULT  the file with the key    (/var/lib/cheetah-keys/vault.json)
+KEY is device or user; both where it may be left out.
+
+CHEETAH_KEYS_DIR    the files with the keys  (/var/lib/cheetah-keys)
 CHEETAH_KEYS_MOUNT  the file system          (/)
-CHEETAH_KEYS_SLOTS  slots of the Titan M2, two or more, separated by commas (40,41)";
+CHEETAH_KEYS_SLOT   the first of four slots of the Titan M2 (40)";
+
+/// The names, their files and the first of their two slots. The user's key was
+/// there first, hence its file's name.
+const KEYS: [(&str, &str, u32); 2] = [("device", "device.json", 2), ("user", "vault.json", 0)];
+
+struct Key {
+    name: &'static str,
+    file: PathBuf,
+    slots: [u32; 2],
+}
 
 struct Setup {
-    vault: PathBuf,
     mount: PathBuf,
-    slots: Vec<u32>,
+    keys: [Key; 2],
 }
 
 impl Setup {
     fn new() -> Result<Self, String> {
         let get = |name: &str, or: &str| std::env::var(name).unwrap_or_else(|_| or.into());
-        let slots = get("CHEETAH_KEYS_SLOTS", "40,41")
-            .split(',')
+        let first = get("CHEETAH_KEYS_SLOT", "40")
+            .parse::<u32>()
+            .ok()
             // Android has the first ones: writing one destroys its secret.
-            .map(|s| s.parse().ok().filter(|s| (32..64).contains(s)))
-            .collect::<Option<Vec<u32>>>()
-            .ok_or("CHEETAH_KEYS_SLOTS: numbers from 32 to 63")?;
+            .filter(|s| (32..=60).contains(s))
+            .ok_or("CHEETAH_KEYS_SLOT: from 32 to 60")?;
+        let dir = PathBuf::from(get("CHEETAH_KEYS_DIR", "/var/lib/cheetah-keys"));
         Ok(Self {
-            vault: get("CHEETAH_KEYS_VAULT", "/var/lib/cheetah-keys/vault.json").into(),
             mount: get("CHEETAH_KEYS_MOUNT", "/").into(),
-            slots,
+            keys: KEYS.map(|(name, file, slot)| Key {
+                name,
+                file: dir.join(file),
+                slots: [first + slot, first + slot + 1],
+            }),
         })
     }
 
-    fn free_slot(&self, v: Option<&Vault>) -> Result<u32, String> {
-        let used = v.map(Vault::slots).unwrap_or_default();
-        self.slots
-            .iter()
-            .copied()
-            .find(|s| !used.contains(s))
-            .ok_or("no free slot".into())
+    fn key(&self, name: &str) -> Result<&Key, String> {
+        let k = self.keys.iter().find(|k| k.name == name);
+        k.ok_or_else(|| format!("{name}: the keys are device and user"))
+    }
+
+    /// Does it with the named key, or with every key there is: one that fails
+    /// does not keep the others from it.
+    fn each(
+        &self,
+        name: Option<&str>,
+        f: impl Fn(&Key) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let keys = match name {
+            Some(n) => vec![self.key(n)?],
+            None => self.keys.iter().filter(|k| k.exists()).collect(),
+        };
+        if keys.is_empty() {
+            return Err("there are no keys: init".into());
+        }
+        let failed: Vec<String> = keys
+            .into_iter()
+            .filter_map(|k| f(k).err().map(|e| format!("{}: {e}", k.name)))
+            .collect();
+        match failed.is_empty() {
+            true => Ok(()),
+            false => Err(failed.join("\n")),
+        }
+    }
+}
+
+impl Key {
+    fn exists(&self) -> bool {
+        self.file.exists() || vault::second(&self.file).exists()
+    }
+
+    fn free_slot(&self, used: &[u32]) -> Result<u32, String> {
+        let free = self.slots.into_iter().find(|s| !used.contains(s));
+        free.ok_or("no free slot".into())
     }
 }
 
@@ -75,63 +126,98 @@ fn main() -> ExitCode {
 }
 
 fn run(s: &Setup, args: &[&str]) -> Result<(), String> {
-    match args {
-        ["init"] => init(s),
-        ["unlock"] => {
-            let v = Vault::load(&s.vault)?;
+    let (command, name) = match args {
+        ["init", name] => return init(s, s.key(name)?),
+        ["protect", name, dir] => return protect(s, s.key(name)?, Path::new(dir)),
+        ["lock", name] => return lock(s, s.key(name)?),
+        ["status"] => return s.each(None, |k| status(s, k)),
+        [command] => (*command, None),
+        [command, name] => (*command, Some(*name)),
+        _ => return Err(USAGE.into()),
+    };
+    match command {
+        "unlock" => s.each(name, |k| {
+            let v = Vault::load(&k.file)?;
             fscrypt::add(&s.mount, &patiently(|| v.open(&Titan))?, &v.id())
+        }),
+        "recover" => {
+            let phrase = phrase()?;
+            s.each(name, |k| {
+                let v = Vault::load(&k.file)?;
+                fscrypt::add(&s.mount, &v.recover(&phrase)?, &v.id())
+            })
         }
-        ["recover"] => {
-            let v = Vault::load(&s.vault)?;
-            fscrypt::add(&s.mount, &v.recover(&phrase()?)?, &v.id())
-        }
-        ["lock"] => match fscrypt::remove(&s.mount, &Vault::load(&s.vault)?.id())? {
-            true => Ok(()),
-            false => Err("closed, but files are still in use: they stay readable".into()),
-        },
-        ["protect", dir] => protect(s, Path::new(dir)),
-        ["renew"] => renew(s, |v| v.open(&Titan)),
-        ["renew", "phrase"] => renew(s, |v| v.recover(&phrase()?)),
-        ["status"] => {
-            let v = Vault::load(&s.vault)?;
-            let open = fscrypt::present(&s.mount, &v.id())?;
-            println!(
-                "{}, Titan M2 slot {:?}",
-                if open { "open" } else { "closed" },
-                v.slots()
-            );
-            Ok(())
+        "renew" => s.each(name, |k| renew(k, |v| v.open(&Titan))),
+        "renew-by-phrase" => {
+            let phrase = phrase()?;
+            s.each(name, |k| renew(k, |v| v.recover(&phrase)))
         }
         _ => Err(USAGE.into()),
     }
 }
 
-fn init(s: &Setup) -> Result<(), String> {
-    if Vault::load(&s.vault).is_ok() || s.vault.exists() {
-        return Err(format!("{} is there already", s.vault.display()));
+fn init(s: &Setup, key: &Key) -> Result<(), String> {
+    if key.exists() {
+        return Err(format!("{} is there already", key.file.display()));
     }
-    if let Some(dir) = s.vault.parent() {
+    // One phrase for both keys: the one that is there says which.
+    let other = s.keys.iter().find(|k| k.exists());
+    let phrase = match other {
+        Some(k) => {
+            let phrase = phrase()?;
+            Vault::load(&k.file)?.recover(&phrase)?;
+            phrase
+        }
+        None => Phrase::new(random()),
+    };
+    if let Some(dir) = key.file.parent() {
         fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
-    let (v, master, phrase) = Vault::create(&Titan, s.free_slot(None)?)?;
-    v.save(&s.vault)?;
+    let (v, master) = Vault::create(&Titan, key.free_slot(&[])?, &phrase)?;
+    v.save(&key.file)?;
     // Read back what a restart will have, and let the kernel confirm the key.
-    let saved = Vault::load(&s.vault)?;
+    let saved = Vault::load(&key.file)?;
     if saved.open(&Titan)? != master || saved.recover(&phrase)? != master {
         return Err("the saved key does not open".into());
     }
     fscrypt::add(&s.mount, &master, &v.id())?;
-    println!("{}", *phrase.show());
+    if other.is_none() {
+        println!("{}", *phrase.show());
+    }
     Ok(())
 }
 
-fn renew(s: &Setup, open: impl Fn(&Vault) -> Result<Master, String>) -> Result<(), String> {
-    let mut v = Vault::load(&s.vault)?;
-    let (old, slot) = (v.slots(), s.free_slot(Some(&v))?);
+fn lock(s: &Setup, key: &Key) -> Result<(), String> {
+    match fscrypt::remove(&s.mount, &Vault::load(&key.file)?.id())? {
+        true => Ok(()),
+        false => Err("closed, but files are still in use: they stay readable".into()),
+    }
+}
+
+fn status(s: &Setup, key: &Key) -> Result<(), String> {
+    let v = Vault::load(&key.file)?;
+    let open = fscrypt::present(&s.mount, &v.id())?;
+    let state = if open { "open" } else { "closed" };
+    println!("{}: {state}, Titan M2 slot {:?}", key.name, v.slots());
+    Ok(())
+}
+
+fn renew(key: &Key, open: impl Fn(&Vault) -> Result<Master, String>) -> Result<(), String> {
+    let mut v = Vault::load(&key.file)?;
+    let old = v.slots();
+    let slot = key.free_slot(&old)?;
     let master = open(&v)?;
     v.renew(&Titan, slot, &master)?;
-    v.save(&s.vault)?;
+    v.save(&key.file)?;
     old.into_iter().try_for_each(|slot| forget(&Titan, slot))
+}
+
+fn protect(s: &Setup, key: &Key, dir: &Path) -> Result<(), String> {
+    let v = Vault::load(&key.file)?;
+    if !fscrypt::present(&s.mount, &v.id())? {
+        return Err("closed: unlock first".into());
+    }
+    fscrypt::protect(dir, &v.id())
 }
 
 fn phrase() -> Result<Phrase, String> {
@@ -143,14 +229,6 @@ fn phrase() -> Result<Phrase, String> {
         .read_to_string(&mut text)
         .map_err(|e| e.to_string())?;
     Phrase::parse(&text).ok_or("a phrase has 32 letters and digits".into())
-}
-
-fn protect(s: &Setup, dir: &Path) -> Result<(), String> {
-    let v = Vault::load(&s.vault)?;
-    if !fscrypt::present(&s.mount, &v.id())? {
-        return Err("closed: unlock first".into());
-    }
-    fscrypt::protect(dir, &v.id())
 }
 
 /// The chip's driver may come a little later than this program.

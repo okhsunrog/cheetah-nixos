@@ -131,6 +131,10 @@ pub struct Phrase([u8; 20]);
 const LETTERS: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
 impl Phrase {
+    pub fn new(bits: [u8; 20]) -> Self {
+        Self(bits)
+    }
+
     /// Reads it as people write it: any case, spaces and dashes, O for 0.
     pub fn parse(s: &str) -> Option<Self> {
         let mut out = Self([0; 20]);
@@ -169,10 +173,10 @@ impl Phrase {
 }
 
 impl Vault {
-    /// A new master key that the Titan and a phrase open. The slot is lost to
+    /// A new master key that the Titan and the phrase open. The slot is lost to
     /// whatever was in it.
-    pub fn create(chip: &dyn Weaver, slot: u32) -> Result<(Self, Master, Phrase), String> {
-        let (master, phrase) = (Master(random()), Phrase(random()));
+    pub fn create(chip: &dyn Weaver, slot: u32, phrase: &Phrase) -> Result<(Self, Master), String> {
+        let master = Master(random());
         let salt = random();
         let recovery = Protector::Recovery {
             wrapped: wrap(&master, &phrase.0, &salt, "recovery"),
@@ -184,7 +188,7 @@ impl Vault {
             id: master.id().0,
             protectors: vec![titan, recovery],
         };
-        Ok((v, master, phrase))
+        Ok((v, master))
     }
 
     pub fn id(&self) -> Id {
@@ -299,7 +303,8 @@ fn titan(chip: &dyn Weaver, slot: u32, master: &Master) -> Result<Protector, Str
     })
 }
 
-fn second(path: &Path) -> PathBuf {
+/// Where the second copy is.
+pub fn second(path: &Path) -> PathBuf {
     path.with_extension("copy.json")
 }
 
@@ -369,7 +374,8 @@ mod tests {
     #[test]
     fn both_protectors_open_a_saved_vault() {
         let (chip, path) = (Fake::default(), dir("open"));
-        let (v, master, phrase) = Vault::create(&chip, 40).unwrap();
+        let phrase = Phrase(random());
+        let (v, master) = Vault::create(&chip, 40, &phrase).unwrap();
         v.save(&path).unwrap();
         let v = Vault::load(&path).unwrap();
         assert!(v.open(&chip).unwrap() == master);
@@ -380,7 +386,7 @@ mod tests {
 
     #[test]
     fn a_copy_of_the_disk_opens_nothing() {
-        let (v, ..) = Vault::create(&Fake::default(), 40).unwrap();
+        let (v, _) = Vault::create(&Fake::default(), 40, &Phrase([2; 20])).unwrap();
         let other = Fake::default();
         assert!(v.open(&other).is_err());
         // Another chip that has the slot's key, but not its value.
@@ -394,7 +400,8 @@ mod tests {
     #[test]
     fn an_old_vault_is_dead_once_its_slot_is_forgotten() {
         let (chip, path) = (Fake::default(), dir("renew"));
-        let (mut v, master, phrase) = Vault::create(&chip, 40).unwrap();
+        let phrase = Phrase(random());
+        let (mut v, master) = Vault::create(&chip, 40, &phrase).unwrap();
         v.save(&path).unwrap();
         let old = Vault::load(&path).unwrap();
         assert!(v.renew(&chip, 40, &master).is_err());
@@ -412,7 +419,7 @@ mod tests {
     #[test]
     fn the_second_copy_replaces_a_damaged_first() {
         let (chip, path) = (Fake::default(), dir("copy"));
-        let (v, master, _) = Vault::create(&chip, 40).unwrap();
+        let (v, master) = Vault::create(&chip, 40, &Phrase([2; 20])).unwrap();
         v.save(&path).unwrap();
         for damage in ["", "{\"version\":1"] {
             fs::write(&path, damage).unwrap();
@@ -425,9 +432,21 @@ mod tests {
     }
 
     #[test]
+    fn one_phrase_opens_two_keys() {
+        let (chip, phrase) = (Fake::default(), Phrase(random()));
+        let (a, first) = Vault::create(&chip, 40, &phrase).unwrap();
+        let (b, second) = Vault::create(&chip, 42, &phrase).unwrap();
+        assert!(first != second && a.id() != b.id());
+        assert!(a.recover(&phrase).unwrap() == first);
+        assert!(b.recover(&phrase).unwrap() == second);
+        assert!(a.open(&chip).unwrap() == first && b.open(&chip).unwrap() == second);
+    }
+
+    #[test]
     fn a_changed_byte_is_noticed() {
         let chip = Fake::default();
-        let (mut v, _, phrase) = Vault::create(&chip, 40).unwrap();
+        let phrase = Phrase(random());
+        let (mut v, _) = Vault::create(&chip, 40, &phrase).unwrap();
         v.id[0] ^= 1;
         assert!(v.open(&chip).is_err() && v.recover(&phrase).is_err());
     }

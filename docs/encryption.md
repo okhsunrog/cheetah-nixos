@@ -1,11 +1,16 @@
 # Encrypted files
 
-The aim is Android's scheme: the system starts by itself, the user's files are encrypted. For now it is as Android without a
-screen lock, so that the phone can be worked on without anybody near it: the key opens at boot, no PIN. A PIN later replaces
-one protector of the key; the files stay as they are.
+The aim is Android's scheme: the system starts by itself, the files are encrypted. For now it is as Android without a screen
+lock, so that the phone can be worked on without anybody near it: both keys open at boot, no PIN. A PIN later replaces one
+protector of the user's key; the files stay as they are.
 
-Encrypted since 25 December 2026: `/home/okhsunrog`, `/var/lib/droidloom`, `/var/lib/systemd/coredump`. Not encrypted: the
-system, logs, Wi-Fi passwords, Bluetooth keys, `/root`, `/tmp`.
+| Key | Directories, since 25 December 2026 | Opens |
+| --- | --- | --- |
+| `user` | `/home/okhsunrog`, `/var/lib/droidloom`, `/var/lib/systemd/coredump` | by itself; with a PIN later |
+| `device` | `/root`, `/var/log/journal`, `/var/lib/NetworkManager`, `/etc/NetworkManager/system-connections` (Wi-Fi passwords), `/var/lib/bluetooth`, `/var/lib/floppa-vpn` | by itself, always: with a PIN the phone is on the network before it |
+
+Not encrypted: the system, root's authorized keys and the ssh host keys in `/etc/ssh` (the way in when a key does not open),
+the rest of `/var`. `/tmp` is in memory. Directories have one key each; another key means copying the files.
 
 ## The parts
 
@@ -15,36 +20,40 @@ system, logs, Wi-Fi passwords, Bluetooth keys, `/root`, `/tmp`.
 - **The Titan M2 guards the PIN.** `/dev/gsc0` (`CONFIG_GOOGLE_GSA_GSC`) reaches its Weaver and nothing else. Weaver gives a
   slot's 16-byte value for the right 16-byte key and makes everybody wait after wrong ones. `tools/titan.py` tries it.
 
-## The key
+## The keys
 
-`cheetah-keys` (`keys/`, `nix/nixos/keys.nix`) has one master key for all encrypted directories. It lies in
-`/var/lib/cheetah-keys/vault.json`, encrypted twice:
+`cheetah-keys` (`keys/`, `nix/nixos/keys.nix`) keeps them in `/var/lib/cheetah-keys`: `device.json` and `vault.json`, the user's.
+Each file has its key encrypted twice:
 
-- with a secret that is half in that file, half in slot 40 or 41 of the Titan M2. `cheetah-keys.service` opens this one at
-  boot, before anything looks for files. A copy of the disk without this phone's chip opens nothing.
-- with a recovery phrase of 160 random bits, printed once by `cheetah-keys init`.
+- with a secret that is half in that file, half in a slot of the Titan M2: 40 or 41 for the user's, 42 or 43 for the device's.
+  `cheetah-keys.service` opens this one at boot, before the journal, the network and the session. A copy of the disk without
+  this phone's chip opens nothing.
+- with a recovery phrase of 160 random bits, the same for both, printed once by the first `cheetah-keys init`.
+
+KEY is `device` or `user`; without it a command takes both.
 
 | | |
 | --- | --- |
-| `cheetah-keys status` | open or closed, and the slot |
-| `cheetah-keys unlock`, `lock` | by hand what boot does, and the reverse |
-| `cheetah-keys recover < phrase` | opens with the phrase, when the chip does not |
-| `cheetah-keys renew` | another secret in the other slot; the old slot is overwritten. |
-| `cheetah-keys renew phrase < phrase` | the same when the chip has lost its secret |
-| `cheetah-keys protect DIR` | whatever is put into the empty DIR is encrypted. Existing files have to be copied into it |
+| `cheetah-keys status` | open or closed, and the slots |
+| `cheetah-keys unlock [KEY]`, `lock KEY` | by hand what boot does, and the reverse |
+| `cheetah-keys recover [KEY] < phrase` | opens with the phrase, when the chip does not |
+| `cheetah-keys renew [KEY]` | another secret in the other slot; the old slot is overwritten |
+| `cheetah-keys renew-by-phrase [KEY] < phrase` | the same when the chip has lost its secret |
+| `cheetah-keys protect KEY DIR` | whatever is put into the empty DIR is encrypted. Existing files have to be copied into it |
 
 What to know before trusting files to it:
 
-- **Phrase and `vault.json` are both needed** when the chip fails. Keep a copy of both away from the phone, and copy the file
+- **The phrase and the key files are needed together** when the chip fails. Keep copies away from the phone, and copy the files
   again after `renew`.
 - Resetting Android to factory settings, or `fastboot -w`, probably makes the Titan forget its slots. Not tried. The phrase
-  still opens the key, and `renew phrase` gives the chip a new secret.
-- If the key does not open, the phone starts anyway and root's ssh works; encrypted directories show scrambled names.
-- To put a closed phone right without a restart: `cheetah-keys unlock`, or `cheetah-keys recover < phrase` and
-  `cheetah-keys renew phrase < phrase`; then `systemctl stop cheetah-shell user@1000; systemctl start cheetah-shell`.
+  still opens the key, and `renew-by-phrase` gives the chip a new secret.
+- If the keys do not open, the phone starts anyway, without Wi-Fi, VPN and the user's files, which show as scrambled names.
+  Root's ssh works over USB. `cheetah-keys recover < phrase; cheetah-keys renew-by-phrase < phrase` and a restart put it right.
+  The journal of such a start is only in memory.
+- `/var/tmp` must not be encrypted: services with a private `/tmp` make a directory there when they start.
 - Moving a file into an encrypted directory from outside is a copy and a deletion, not a rename. The old blocks keep the
   contents until `fstrim`.
-- NixOS generations older than this service start with the directories closed. `cheetah-keys` is not in them.
+- NixOS generations from before 25 December 2026, 02:00, do not open both keys.
 - Without a PIN this protects a disk or its copy, not a phone in somebody's hands.
 
 ## Checked, 24 December 2026
@@ -83,7 +92,7 @@ One run of 4 s each, direct I/O, all PMIC rails:
 - That failed boot went on without the key, 12 s later than usual, with everything else running.
 - The phrase opens the key without the chip and in small letters; a wrong one does not. After `renew` the old file does not
   open with the chip. With the first copy of the file damaged the second one is used.
-- A secret the chip does not know any more: `unlock` and `renew` fail, `renew phrase` puts it right.
+- A secret the chip does not know any more: `unlock` and `renew` fail, `renew-by-phrase` puts it right.
 - Closed: files cannot be read, nor made. The kernel computes the same name for the key as the program.
 - Three deep sleeps in the middle of writing: after each the chip took a new secret and opened the key, and the files were right.
 
@@ -96,6 +105,9 @@ Moving the files, the same day, with the session stopped:
 - After a restart the session, the browser, droidloom (27 s to start, as before) and saved crashes work. Three deep sleeps
   while writing into the home directory: right.
 - Started with the key closed: the session comes up with an empty-looking home, ssh works, and the steps above bring it back.
+
+The device's key, later that night: the same way, 1271 entries, all the same. The network, the VPN, Bluetooth and the journal of
+171 starts are there after a restart. Started with both keys closed: ssh over USB, then the phrase opened both.
 
 ## Undoing it
 

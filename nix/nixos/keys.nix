@@ -1,10 +1,15 @@
-# Encrypted directories (../../docs/encryption.md): their key opens at boot with a secret from the
-# Titan M2, without a PIN. `cheetah-keys init` makes the key; until then nothing here happens.
+# Encrypted directories (../../docs/encryption.md): their keys, the device's and the user's, open at
+# boot with secrets from the Titan M2, without a PIN. `cheetah-keys init` makes them; until then
+# nothing here happens.
 { lib, pkgs, cheetah-keys, ... }:
 
 {
   # The UFS controller encrypts, not the CPU. The files are the same either way.
   fileSystems."/".options = [ "inlinecrypt" ];
+
+  # Programs leave copies of the user's files there. /var/tmp stays on the disk and is not encrypted:
+  # services with a private /tmp make a directory in it, and must start with the keys closed too.
+  boot.tmp.useTmpfs = true;
 
   environment.systemPackages = [ cheetah-keys ];
 
@@ -12,11 +17,11 @@
     description = "Open the encrypted directories";
     unitConfig = {
       DefaultDependencies = false;
-      ConditionPathExistsGlob = "/var/lib/cheetah-keys/vault*.json";
+      ConditionPathExistsGlob = "/var/lib/cheetah-keys/*.json";
     };
-    # Before anything that looks for files in them, tmpfiles included.
+    # Before anything that looks for files in them, the journal and tmpfiles included.
     after = [ "systemd-remount-fs.service" ];
-    before = [ "local-fs.target" "systemd-tmpfiles-setup.service" "shutdown.target" ];
+    before = [ "local-fs.target" "systemd-journal-flush.service" "systemd-tmpfiles-setup.service" "shutdown.target" ];
     conflicts = [ "shutdown.target" ];
     wantedBy = [ "local-fs.target" ];
     # A new system must not touch keys in use.
