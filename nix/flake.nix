@@ -89,6 +89,7 @@
           inherit extraKernelModules;
           inherit apklayer;
           gnssd = cross.callPackage ./pkgs/cheetah-gnssd.nix { };
+          cheetah-keys = cross.callPackage ./pkgs/cheetah-keys.nix { };
         };
         modules = [
           ./nixos/configuration.nix
@@ -96,6 +97,7 @@
           ./nixos/floppa.nix
           ./nixos/android.nix
           ./nixos/gnss.nix
+          ./nixos/keys.nix
           cheetah-shell.nixosModules.default
           {
             services.cheetah-shell = {

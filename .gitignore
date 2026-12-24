@@ -12,6 +12,7 @@
 !/cheetah-color/
 !/bigocean-av1/
 !/gnss/
+!/keys/
 !/android/
 
 # Per-phone and generated files inside the tracked directories
@@ -20,3 +21,4 @@ __pycache__/
 /android/*.zip
 /cheetah-color/target/
 /gnss/target/
+/keys/target/

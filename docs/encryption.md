@@ -1,7 +1,8 @@
-# Encrypted files behind a PIN
+# Encrypted files
 
-The aim is Android's scheme: the system starts by itself, the user's files open with the PIN. Nothing of the user's is
-encrypted yet; this is what has been checked.
+The aim is Android's scheme: the system starts by itself, the user's files are encrypted. For now it is as Android without a
+screen lock, so that the phone can be worked on without anybody near it: the key opens at boot, no PIN. A PIN later replaces
+one protector of the key; the files stay as they are. Nothing of the user's is encrypted yet.
 
 ## The parts
 
@@ -10,6 +11,34 @@ encrypted yet; this is what has been checked.
   encrypted by the CPU. The controller has raw keys; Android's come wrapped, so its kernel never sees them.
 - **The Titan M2 guards the PIN.** `/dev/gsc0` (`CONFIG_GOOGLE_GSA_GSC`) reaches its Weaver and nothing else. Weaver gives a
   slot's 16-byte value for the right 16-byte key and makes everybody wait after wrong ones. `tools/titan.py` tries it.
+
+## The key
+
+`cheetah-keys` (`keys/`, `nix/nixos/keys.nix`) has one master key for all encrypted directories. It lies in
+`/var/lib/cheetah-keys/vault.json`, encrypted twice:
+
+- with a secret that is half in that file, half in slot 40 or 41 of the Titan M2. `cheetah-keys.service` opens this one at
+  boot, before anything looks for files. A copy of the disk without this phone's chip opens nothing.
+- with a recovery phrase of 160 random bits, printed once by `cheetah-keys init`.
+
+| | |
+| --- | --- |
+| `cheetah-keys status` | open or closed, and the slot |
+| `cheetah-keys unlock`, `lock` | by hand what boot does, and the reverse |
+| `cheetah-keys recover < phrase` | opens with the phrase, when the chip does not |
+| `cheetah-keys renew` | another secret in the other slot; the old slot is overwritten. |
+| `cheetah-keys renew phrase < phrase` | the same when the chip has lost its secret |
+| `cheetah-keys protect DIR` | whatever is put into the empty DIR is encrypted. Existing files have to be copied into it |
+
+What to know before trusting files to it:
+
+- **Phrase and `vault.json` are both needed** when the chip fails. Keep a copy of both away from the phone, and copy the file
+  again after `renew`.
+- Resetting Android to factory settings, or `fastboot -w`, probably makes the Titan forget its slots. Not tried. The phrase
+  still opens the key, and `renew phrase` gives the chip a new secret.
+- If the key does not open, the phone starts anyway and root's ssh works; encrypted directories show scrambled names.
+- NixOS generations older than this service start with the directories closed. `cheetah-keys` is not in them.
+- Without a PIN this protects a disk or its copy, not a phone in somebody's hands.
 
 ## Checked, 24 December 2026
 
@@ -40,15 +69,28 @@ One run of 4 s each, direct I/O, all PMIC rails:
 | Sequential read | 2019 MB/s, 0.90 W | 2017 MB/s, 0.91 W | 2140 MB/s, 1.71 W |
 | CPU use, sequential | 5-6 % | 5-6 % | 19-23 % |
 
+`cheetah-keys`, 25 December 2026, on an empty directory:
+
+- The key opens at 3.6 s of the boot, in 0.12 s, three restarts of three. Before the service loaded the chip's driver itself
+  it failed: `gsa` otherwise comes with the audio DSP, at 16 s.
+- That failed boot went on without the key, 12 s later than usual, with everything else running.
+- The phrase opens the key without the chip and in small letters; a wrong one does not. After `renew` the old file does not
+  open with the chip. With the first copy of the file damaged the second one is used.
+- A secret the chip does not know any more: `unlock` and `renew` fail, `renew phrase` puts it right.
+- Closed: files cannot be read, nor made. The kernel computes the same name for the key as the program.
+- Not tried yet: the chip after a deep sleep with this program (writing encrypted files across sleeps is above).
+
 ## Undoing it
 
 Delete the encrypted directories, then, with the file system unmounted: `debugfs -w -R "feature -encrypt" DEVICE`.
 
 ## Next
 
-1. A key made from a PIN of 6 random digits and a Titan slot, and a long recovery phrase beside it.
-2. A lock screen with the PIN, shown before the user's session has its files.
-3. Moving `/home` and droidloom's data, with a backup.
+1. Moving `/home/okhsunrog` and droidloom's data, with a backup. The home directory itself has to be the encrypted one, not
+   `/home`: NixOS makes missing home directories before the key is there.
+2. Saved crashes (`/var/lib/systemd/coredump`) hold the memory of applications: the same key. Logs, Wi-Fi passwords and
+   Bluetooth keys are needed before a PIN and stay outside.
+3. A protector from a PIN of 6 random digits and a Titan slot instead of the automatic one, and a screen that asks for it.
 
 Not covered: the bootloader is unlocked, so somebody with the phone in hand can start a changed system that waits for the PIN.
-The keys are in memory from the first PIN until the phone is off. Sizes and the number of files stay visible.
+The keys are in memory while the phone is on. Sizes and the number of files stay visible.
