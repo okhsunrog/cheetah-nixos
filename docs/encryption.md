@@ -92,6 +92,7 @@ Moving the files, the same day, with the session stopped:
 - Copied with `cp -a --preserve=all` into new directories (`cheetah-keys protect`), then swapped with `mv --exchange`. All 14418
   entries had the same contents, owners, modes, times and extended attributes, read back from the disk.
 - A block of a music file starts with `fLaC` in the old copy and with noise in the new one.
+- The old copies were deleted and `fstrim /` run: the old block reads as zeros.
 - After a restart the session, the browser, droidloom (27 s to start, as before) and saved crashes work. Three deep sleeps
   while writing into the home directory: right.
 - Started with the key closed: the session comes up with an empty-looking home, ssh works, and the steps above bring it back.
