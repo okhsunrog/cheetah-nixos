@@ -78,7 +78,7 @@ One run of 4 s each, direct I/O, all PMIC rails:
   open with the chip. With the first copy of the file damaged the second one is used.
 - A secret the chip does not know any more: `unlock` and `renew` fail, `renew phrase` puts it right.
 - Closed: files cannot be read, nor made. The kernel computes the same name for the key as the program.
-- Not tried yet: the chip after a deep sleep with this program (writing encrypted files across sleeps is above).
+- Three deep sleeps in the middle of writing: after each the chip took a new secret and opened the key, and the files were right.
 
 ## Undoing it
 
