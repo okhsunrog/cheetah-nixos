@@ -2,7 +2,10 @@
 
 The aim is Android's scheme: the system starts by itself, the user's files are encrypted. For now it is as Android without a
 screen lock, so that the phone can be worked on without anybody near it: the key opens at boot, no PIN. A PIN later replaces
-one protector of the key; the files stay as they are. Nothing of the user's is encrypted yet.
+one protector of the key; the files stay as they are.
+
+Encrypted since 25 December 2026: `/home/okhsunrog`, `/var/lib/droidloom`, `/var/lib/systemd/coredump`. Not encrypted: the
+system, logs, Wi-Fi passwords, Bluetooth keys, `/root`, `/tmp`.
 
 ## The parts
 
@@ -37,6 +40,10 @@ What to know before trusting files to it:
 - Resetting Android to factory settings, or `fastboot -w`, probably makes the Titan forget its slots. Not tried. The phrase
   still opens the key, and `renew phrase` gives the chip a new secret.
 - If the key does not open, the phone starts anyway and root's ssh works; encrypted directories show scrambled names.
+- To put a closed phone right without a restart: `cheetah-keys unlock`, or `cheetah-keys recover < phrase` and
+  `cheetah-keys renew phrase < phrase`; then `systemctl stop cheetah-shell user@1000; systemctl start cheetah-shell`.
+- Moving a file into an encrypted directory from outside is a copy and a deletion, not a rename. The old blocks keep the
+  contents until `fstrim`.
 - NixOS generations older than this service start with the directories closed. `cheetah-keys` is not in them.
 - Without a PIN this protects a disk or its copy, not a phone in somebody's hands.
 
@@ -80,17 +87,23 @@ One run of 4 s each, direct I/O, all PMIC rails:
 - Closed: files cannot be read, nor made. The kernel computes the same name for the key as the program.
 - Three deep sleeps in the middle of writing: after each the chip took a new secret and opened the key, and the files were right.
 
+Moving the files, the same day, with the session stopped:
+
+- Copied with `cp -a --preserve=all` into new directories (`cheetah-keys protect`), then swapped with `mv --exchange`. All 14418
+  entries had the same contents, owners, modes, times and extended attributes, read back from the disk.
+- A block of a music file starts with `fLaC` in the old copy and with noise in the new one.
+- After a restart the session, the browser, droidloom (27 s to start, as before) and saved crashes work. Three deep sleeps
+  while writing into the home directory: right.
+- Started with the key closed: the session comes up with an empty-looking home, ssh works, and the steps above bring it back.
+
 ## Undoing it
 
-Delete the encrypted directories, then, with the file system unmounted: `debugfs -w -R "feature -encrypt" DEVICE`.
+Copy the files out of the encrypted directories and delete those, then, with the file system unmounted: `debugfs -w -R "feature -encrypt" DEVICE`.
 
 ## Next
 
-1. Moving `/home/okhsunrog` and droidloom's data, with a backup. The home directory itself has to be the encrypted one, not
-   `/home`: NixOS makes missing home directories before the key is there.
-2. Saved crashes (`/var/lib/systemd/coredump`) hold the memory of applications: the same key. Logs, Wi-Fi passwords and
-   Bluetooth keys are needed before a PIN and stay outside.
-3. A protector from a PIN of 6 random digits and a Titan slot instead of the automatic one, and a screen that asks for it.
+1. A protector from a PIN of 6 random digits and a Titan slot instead of the automatic one, and a screen that asks for it.
+   The home directory itself is the encrypted one, not `/home`: NixOS makes missing home directories before the key is there.
 
 Not covered: the bootloader is unlocked, so somebody with the phone in hand can start a changed system that waits for the PIN.
 The keys are in memory while the phone is on. Sizes and the number of files stay visible.
