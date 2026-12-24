@@ -1,16 +1,15 @@
 # Android applications
 
-Two projects run side by side, both from their latest commits, to compare them (`nix/nixos/android.nix`).
+droidloom (`nix/nixos/android.nix`): a whole Android 17 (ART, system_server) in its own namespaces, over the kernel's binder, as a
+root service. It does not start by itself.
 
-- **apklayer**: Android's native libraries and framework as host processes, the app's code converted to run on a JVM, its own
-  userspace binder. Runs as the user.
-- **droidloom**: a whole Android 17 (ART, system_server) in its own namespaces, over the kernel's binder. A root service.
-
-Neither starts by itself.
-
-    apklayer install app.apk; apklayer run PACKAGE        # apklayer
-    droidloomctl start; droidloomctl install app.apk      # droidloom
+    droidloomctl start; droidloomctl install app.apk
     droidloomctl launch PACKAGE
+
+Until 25 December 2026 apklayer was installed beside it, to compare: Android's native libraries and framework as host processes,
+the application's code converted to run on a JVM, its own userspace binder. It was removed. droidloom starts applications in about
+a second instead of 8-35, scrolls more evenly and runs every application tried; apklayer needs no root service, half the memory
+when idle and a few seconds to start itself. Everything below about apklayer is from those days.
 
 ## A map application on both
 
@@ -72,11 +71,11 @@ Before a login, know what keeps the data:
 
 apklayer:
 
-- Our patches are in `nix/patches/apklayer`, and upstream as pull requests 20 to 23.
+- Our patches are upstream, pull requests 20 to 23, all merged.
 - A Java method above 64 KB of JVM code cannot be converted; protection libraries have such methods.
 - Once in about ten searches the map application's picture froze while its main thread still ran. Not explained.
 - Every "appop" permission (draw over other apps, usage statistics) is granted at install, without a question.
-- Its sandbox is off by default upstream, and then an application can read the user's whole home. Here it is on
+- Its sandbox is off by default upstream, and then an application can read the user's whole home. Here it was on
   (`APKLAYER_SANDBOX=1`): an application has its own uid, an empty home and its own data.
 - An application that went full screen once stays without the status bar.
 

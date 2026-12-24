@@ -1,21 +1,5 @@
 {
   "nodes": {
-    "apklayer": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1798059480,
-        "narHash": "sha256-nv2NlniPW6QoVyFvq8YH7lahsKueDMvmm7EkSjODUmg=",
-        "owner": "erfanoabdi",
-        "repo": "apklayer",
-        "rev": "0224be8f67ba28e7d5dd2de14778ee309c1d0ed9",
-        "type": "github"
-      },
-      "original": {
-        "owner": "erfanoabdi",
-        "repo": "apklayer",
-        "type": "github"
-      }
-    },
     "bun2nix": {
       "inputs": {
         "flake-parts": "flake-parts",
@@ -239,7 +223,6 @@
     },
     "root": {
       "inputs": {
-        "apklayer": "apklayer",
         "cheetah-shell": "cheetah-shell",
         "floppa-vpn": "floppa-vpn",
         "km003c-rs": "km003c-rs",
