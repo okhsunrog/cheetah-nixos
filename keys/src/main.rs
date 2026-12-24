@@ -5,10 +5,11 @@
 //! themselves at boot; a PIN will be for the second one.
 
 mod fscrypt;
+mod serve;
 mod titan;
 mod vault;
 
-use std::fs;
+use std::fs::{self, File};
 use std::io::{IsTerminal, Read};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -16,7 +17,7 @@ use std::thread::sleep;
 use std::time::Duration;
 
 use titan::Titan;
-use vault::{Master, Phrase, Vault, forget, random};
+use vault::{Master, Phrase, Pin, Vault, forget, random};
 use zeroize::Zeroizing;
 
 const USAGE: &str = "\
@@ -29,17 +30,23 @@ cheetah-keys protect KEY DIR    encrypts whatever is put into the empty DIR
 cheetah-keys renew [KEY]        another secret in another slot; the old one is destroyed
 cheetah-keys renew-by-phrase [KEY]
                                 the same when the Titan M2 has lost its secret
+cheetah-keys pin set           six digits, from standard input, that open the user's key too
+cheetah-keys pin remove        without asking for them
+cheetah-keys serve             one request of the lock screen, on standard input
 cheetah-keys status
 
 KEY is device or user; both where it may be left out.
 
 CHEETAH_KEYS_DIR    the files with the keys  (/var/lib/cheetah-keys)
 CHEETAH_KEYS_MOUNT  the file system          (/)
-CHEETAH_KEYS_SLOT   the first of four slots of the Titan M2 (40)";
+CHEETAH_KEYS_SLOT   the first of six slots of the Titan M2 (40)";
 
 /// The names, their files and the first of their two slots. The user's key was
 /// there first, hence its file's name.
 const KEYS: [(&str, &str, u32); 2] = [("device", "device.json", 2), ("user", "vault.json", 0)];
+
+/// The user's PIN has two more.
+const PIN_SLOTS: u32 = 4;
 
 struct Key {
     name: &'static str,
@@ -50,6 +57,7 @@ struct Key {
 struct Setup {
     mount: PathBuf,
     keys: [Key; 2],
+    pin_slots: [u32; 2],
 }
 
 impl Setup {
@@ -59,11 +67,12 @@ impl Setup {
             .parse::<u32>()
             .ok()
             // Android has the first ones: writing one destroys its secret.
-            .filter(|s| (32..=60).contains(s))
-            .ok_or("CHEETAH_KEYS_SLOT: from 32 to 60")?;
+            .filter(|s| (32..=58).contains(s))
+            .ok_or("CHEETAH_KEYS_SLOT: from 32 to 58")?;
         let dir = PathBuf::from(get("CHEETAH_KEYS_DIR", "/var/lib/cheetah-keys"));
         Ok(Self {
             mount: get("CHEETAH_KEYS_MOUNT", "/").into(),
+            pin_slots: [0, 1].map(|n| first + PIN_SLOTS + n),
             keys: KEYS.map(|(name, file, slot)| Key {
                 name,
                 file: dir.join(file),
@@ -72,9 +81,24 @@ impl Setup {
         })
     }
 
+    fn user(&self) -> &Key {
+        &self.keys[1]
+    }
+
     fn key(&self, name: &str) -> Result<&Key, String> {
         let k = self.keys.iter().find(|k| k.name == name);
         k.ok_or_else(|| format!("{name}: the keys are device and user"))
+    }
+
+    /// Changes to the files, one after another. Until it is dropped.
+    fn guard(&self) -> Result<File, String> {
+        let dir = self.keys[0].file.parent().unwrap_or(Path::new("/"));
+        let lock = || {
+            let f = File::open(dir)?;
+            f.lock()?;
+            Ok(f)
+        };
+        lock().map_err(|e: std::io::Error| format!("{}: {e}", dir.display()))
     }
 
     /// Does it with the named key, or with every key there is: one that fails
@@ -108,9 +132,13 @@ impl Key {
     }
 
     fn free_slot(&self, used: &[u32]) -> Result<u32, String> {
-        let free = self.slots.into_iter().find(|s| !used.contains(s));
-        free.ok_or("no free slot".into())
+        free(self.slots, used)
     }
+}
+
+fn free(slots: [u32; 2], used: &[u32]) -> Result<u32, String> {
+    let free = slots.into_iter().find(|s| !used.contains(s));
+    free.ok_or("no free slot".into())
 }
 
 fn main() -> ExitCode {
@@ -131,6 +159,9 @@ fn run(s: &Setup, args: &[&str]) -> Result<(), String> {
         ["protect", name, dir] => return protect(s, s.key(name)?, Path::new(dir)),
         ["lock", name] => return lock(s, s.key(name)?),
         ["status"] => return s.each(None, |k| status(s, k)),
+        ["pin", "set"] => return Ok(serve::change(s, None, Some(&pin()?))?),
+        ["pin", "remove"] => return Ok(serve::change(s, None, None)?),
+        ["serve"] => return serve::serve(s),
         [command] => (*command, None),
         [command, name] => (*command, Some(*name)),
         _ => return Err(USAGE.into()),
@@ -147,9 +178,12 @@ fn run(s: &Setup, args: &[&str]) -> Result<(), String> {
                 fscrypt::add(&s.mount, &v.recover(&phrase)?, &v.id())
             })
         }
-        "renew" => s.each(name, |k| renew(k, |v| v.open(&Titan))),
+        "renew" => {
+            let _guard = s.guard()?;
+            s.each(name, |k| renew(k, |v| v.open(&Titan)))
+        }
         "renew-by-phrase" => {
-            let phrase = phrase()?;
+            let (phrase, _guard) = (phrase()?, s.guard()?);
             s.each(name, |k| renew(k, |v| v.recover(&phrase)))
         }
         _ => Err(USAGE.into()),
@@ -198,7 +232,13 @@ fn status(s: &Setup, key: &Key) -> Result<(), String> {
     let v = Vault::load(&key.file)?;
     let open = fscrypt::present(&s.mount, &v.id())?;
     let state = if open { "open" } else { "closed" };
-    println!("{}: {state}, Titan M2 slot {:?}", key.name, v.slots());
+    let pin = v.pin_slot().map(|s| format!(", PIN in slot {s}"));
+    println!(
+        "{}: {state}, Titan M2 slot {:?}{}",
+        key.name,
+        v.slots(),
+        pin.unwrap_or_default()
+    );
     Ok(())
 }
 
@@ -220,15 +260,23 @@ fn protect(s: &Setup, key: &Key, dir: &Path) -> Result<(), String> {
     fscrypt::protect(dir, &v.id())
 }
 
-fn phrase() -> Result<Phrase, String> {
+fn typed(what: &str) -> Result<Zeroizing<String>, String> {
     if std::io::stdin().is_terminal() {
-        eprintln!("The recovery phrase, then Enter and Ctrl-D:");
+        eprintln!("{what}, then Enter and Ctrl-D:");
     }
     let mut text = Zeroizing::new(String::new());
     std::io::stdin()
         .read_to_string(&mut text)
         .map_err(|e| e.to_string())?;
-    Phrase::parse(&text).ok_or("a phrase has 32 letters and digits".into())
+    Ok(text)
+}
+
+fn phrase() -> Result<Phrase, String> {
+    Phrase::parse(&typed("The recovery phrase")?).ok_or("a phrase has 32 letters and digits".into())
+}
+
+fn pin() -> Result<Pin, String> {
+    Pin::parse(typed("The PIN")?.trim()).ok_or("a PIN has six digits".into())
 }
 
 /// The chip's driver may come a little later than this program.

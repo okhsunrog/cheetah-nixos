@@ -6,6 +6,8 @@
 //!   and half in a slot of the Titan M2, so a copy of the disk opens nothing,
 //!   and overwriting the slot ends it for good.
 //! - `recovery`: a phrase of 160 random bits on paper.
+//! - `pin`: six digits, which are the key of another slot. The chip makes
+//!   everybody wait longer and longer after wrong ones.
 //!
 //! The file is all there is of the master key: without it the phrase opens
 //! nothing either. It is written twice, each time as a whole.
@@ -15,6 +17,7 @@ use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
+use argon2::{Algorithm, Argon2, Params, Version};
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 use hkdf::Hkdf;
@@ -22,7 +25,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use sha2::{Sha256, Sha512};
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
-use crate::titan::{SIZE, Weaver};
+use crate::titan::{No, SIZE, Weaver};
 
 const VERSION: u32 = 1;
 
@@ -66,6 +69,13 @@ enum Protector {
         wrapped: [u8; WRAPPED],
     },
     Recovery {
+        #[serde(serialize_with = "to_hex", deserialize_with = "from_hex")]
+        salt: [u8; 32],
+        #[serde(serialize_with = "to_hex", deserialize_with = "from_hex")]
+        wrapped: [u8; WRAPPED],
+    },
+    Pin {
+        slot: u32,
         #[serde(serialize_with = "to_hex", deserialize_with = "from_hex")]
         salt: [u8; 32],
         #[serde(serialize_with = "to_hex", deserialize_with = "from_hex")]
@@ -121,6 +131,54 @@ fn unwrap(w: &[u8; WRAPPED], id: &Id, secret: &[u8], salt: &[u8], what: &str) ->
         .ok()?;
     let m = Master(plain.as_slice().try_into().ok()?);
     (m.id() == *id).then_some(m)
+}
+
+/// A PIN has this many digits.
+pub const DIGITS: usize = 6;
+
+#[derive(Zeroize, ZeroizeOnDrop, PartialEq)]
+pub struct Pin([u8; DIGITS]);
+
+impl Pin {
+    pub fn parse(s: &str) -> Option<Self> {
+        let digits: [u8; DIGITS] = s.as_bytes().try_into().ok()?;
+        digits
+            .iter()
+            .all(u8::is_ascii_digit)
+            .then_some(Self(digits))
+    }
+
+    /// Among the first ones anybody would try: 111111, 123456, 121212, 123123.
+    pub fn weak(&self) -> bool {
+        let d = self.0;
+        let steps = |by: i8| d.windows(2).all(|w| w[1] as i8 - w[0] as i8 == by);
+        let repeats = |n: usize| (n..DIGITS).all(|i| d[i] == d[i - n]);
+        steps(1) || steps(-1) || (1..=3).any(repeats)
+    }
+
+    /// Slow on purpose, for whoever has got past the chip. The first half is
+    /// the slot's key.
+    fn stretch(&self, salt: &[u8; 32]) -> Zeroizing<[u8; 2 * SIZE]> {
+        let params = Params::new(64 * 1024, 2, 1, None).expect("valid parameters");
+        let mut out = Zeroizing::new([0; 2 * SIZE]);
+        Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
+            .hash_password_into(&self.0, salt, &mut *out)
+            .expect("valid lengths");
+        out
+    }
+}
+
+/// The slot's key, and with the slot's value the secret that wraps.
+fn halves(stretched: &[u8; 2 * SIZE]) -> [&[u8; SIZE]; 2] {
+    let (a, b) = stretched.split_at(SIZE);
+    [a, b].map(|h| h.try_into().expect("half of it"))
+}
+
+fn pin_secret(half: &[u8; SIZE], value: &[u8; SIZE]) -> Zeroizing<[u8; 2 * SIZE]> {
+    let mut s = Zeroizing::new([0; 2 * SIZE]);
+    s[..SIZE].copy_from_slice(half);
+    s[SIZE..].copy_from_slice(value);
+    s
 }
 
 /// The recovery phrase: 32 characters of Crockford's base 32, which has no
@@ -210,7 +268,7 @@ impl Vault {
                         Some(m) => return Ok(m),
                         None => why = format!("slot {slot} has another secret"),
                     },
-                    Err(e) => why = e,
+                    Err(e) => why = e.to_string(),
                 }
             }
         }
@@ -224,18 +282,18 @@ impl Vault {
                 Protector::Recovery { salt, wrapped } => {
                     unwrap(wrapped, &self.id(), &phrase.0, salt, "recovery")
                 }
-                Protector::Titan { .. } => None,
+                _ => None,
             })
             .ok_or_else(|| "the phrase does not open it".into())
     }
 
-    /// Slots in use.
+    /// Slots of the secrets that open by themselves.
     pub fn slots(&self) -> Vec<u32> {
         self.protectors
             .iter()
             .filter_map(|p| match p {
                 Protector::Titan { slot, .. } => Some(*slot),
-                Protector::Recovery { .. } => None,
+                _ => None,
             })
             .collect()
     }
@@ -251,6 +309,67 @@ impl Vault {
             .retain(|p| !matches!(p, Protector::Titan { .. }));
         self.protectors.insert(0, new);
         Ok(())
+    }
+
+    pub fn pin_slot(&self) -> Option<u32> {
+        self.protectors.iter().find_map(|p| match p {
+            Protector::Pin { slot, .. } => Some(*slot),
+            _ => None,
+        })
+    }
+
+    /// The chip counts a wrong one.
+    pub fn open_with_pin(&self, chip: &dyn Weaver, pin: &Pin) -> Result<Master, No> {
+        let found = self.protectors.iter().find_map(|p| match p {
+            Protector::Pin {
+                slot,
+                salt,
+                wrapped,
+            } => Some((*slot, salt, wrapped)),
+            _ => None,
+        });
+        let (slot, salt, wrapped) = found.ok_or(No::Failed("there is no PIN".into()))?;
+        let stretched = pin.stretch(salt);
+        let [key, half] = halves(&stretched);
+        let value = Zeroizing::new(chip.read(slot, key)?);
+        let secret = pin_secret(half, &value);
+        unwrap(wrapped, &self.id(), &*secret, salt, "pin")
+            .ok_or_else(|| No::Failed(format!("slot {slot} has another secret")))
+    }
+
+    /// Puts a PIN in place of the old one, whose slot is to be overwritten
+    /// (`forget`) once the vault is saved, not before.
+    pub fn set_pin(
+        &mut self,
+        chip: &dyn Weaver,
+        slot: u32,
+        master: &Master,
+        pin: &Pin,
+    ) -> Result<(), String> {
+        if self.pin_slot() == Some(slot) || self.slots().contains(&slot) {
+            return Err(format!("slot {slot} is in use"));
+        }
+        let salt = random();
+        let stretched = pin.stretch(&salt);
+        let [key, half] = halves(&stretched);
+        let value = Zeroizing::new(random());
+        chip.write(slot, key, &value)?;
+        if chip.read(slot, key)? != *value {
+            return Err(format!("slot {slot} did not keep its value"));
+        }
+        let wrapped = wrap(master, &*pin_secret(half, &value), &salt, "pin");
+        self.remove_pin();
+        self.protectors.push(Protector::Pin {
+            slot,
+            salt,
+            wrapped,
+        });
+        Ok(())
+    }
+
+    pub fn remove_pin(&mut self) {
+        self.protectors
+            .retain(|p| !matches!(p, Protector::Pin { .. }));
     }
 
     /// The vault at `path`, or its second copy when the first is damaged.
@@ -345,6 +464,7 @@ mod tests {
     use super::*;
     use std::cell::RefCell;
     use std::collections::HashMap;
+    use std::time::Duration;
 
     type Slot = ([u8; SIZE], [u8; SIZE]);
 
@@ -352,11 +472,14 @@ mod tests {
     struct Fake(RefCell<HashMap<u32, Slot>>);
 
     impl Weaver for Fake {
-        fn read(&self, slot: u32, key: &[u8; SIZE]) -> Result<[u8; SIZE], String> {
+        fn read(&self, slot: u32, key: &[u8; SIZE]) -> Result<[u8; SIZE], No> {
             match self.0.borrow().get(&slot) {
                 Some((k, v)) if k == key => Ok(*v),
-                _ => Err("wrong key".into()),
+                _ => Err(No::Wrong(Duration::ZERO)),
             }
+        }
+        fn pause(&self, _: u32) -> Result<Duration, String> {
+            Ok(Duration::ZERO)
         }
         fn write(&self, slot: u32, key: &[u8; SIZE], value: &[u8; SIZE]) -> Result<(), String> {
             self.0.borrow_mut().insert(slot, (*key, *value));
@@ -440,6 +563,50 @@ mod tests {
         assert!(a.recover(&phrase).unwrap() == first);
         assert!(b.recover(&phrase).unwrap() == second);
         assert!(a.open(&chip).unwrap() == first && b.open(&chip).unwrap() == second);
+    }
+
+    #[test]
+    fn a_pin_opens_only_with_its_slot() {
+        let (chip, path) = (Fake::default(), dir("pin"));
+        let phrase = Phrase(random());
+        let (mut v, master) = Vault::create(&chip, 40, &phrase).unwrap();
+        let [first, second] = ["271828", "314159"].map(|p| Pin::parse(p).unwrap());
+        assert!(matches!(v.open_with_pin(&chip, &first), Err(No::Failed(_))));
+        assert!(v.set_pin(&chip, 40, &master, &first).is_err());
+        v.set_pin(&chip, 44, &master, &first).unwrap();
+        v.save(&path).unwrap();
+        let old = Vault::load(&path).unwrap();
+        assert!(old.open_with_pin(&chip, &first).unwrap() == master);
+        assert_eq!(
+            old.open_with_pin(&chip, &second).err(),
+            Some(No::Wrong(Duration::ZERO))
+        );
+        // Another PIN takes another slot, the other protectors stay.
+        assert!(v.set_pin(&chip, 44, &master, &second).is_err());
+        v.set_pin(&chip, 45, &master, &second).unwrap();
+        forget(&chip, 44).unwrap();
+        assert!(old.open_with_pin(&chip, &first).is_err());
+        assert!(v.open_with_pin(&chip, &first).is_err());
+        assert!(v.open_with_pin(&chip, &second).unwrap() == master);
+        assert!(v.open(&chip).unwrap() == master && v.recover(&phrase).unwrap() == master);
+        v.renew(&chip, 41, &master).unwrap();
+        assert!(v.open_with_pin(&chip, &second).unwrap() == master);
+        v.remove_pin();
+        assert!(v.pin_slot().is_none() && v.open(&chip).unwrap() == master);
+    }
+
+    #[test]
+    fn pins_are_six_digits_and_the_obvious_ones_are_weak() {
+        for bad in ["", "12345", "1234567", "12345a", "١٢٣"] {
+            assert!(Pin::parse(bad).is_none(), "{bad}");
+        }
+        let weak = |p: &str| Pin::parse(p).unwrap().weak();
+        for p in ["000000", "123456", "987654", "121212", "123123"] {
+            assert!(weak(p), "{p}");
+        }
+        for p in ["271828", "112233", "123457", "102030"] {
+            assert!(!weak(p), "{p}");
+        }
     }
 
     #[test]
