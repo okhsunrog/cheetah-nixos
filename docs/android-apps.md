@@ -30,6 +30,26 @@ the sum of the PMIC meters, memory is PSS.
 
 An app store installs applications on both.
 
+## First screens
+
+Until a login, a permission or a licence stops the test. Location and notifications were refused. The start in apklayer is
+until the accessibility tree has texts, polled; in droidloom it is Android's time to the first frame. They are not the same
+measure, but the difference is far larger than that.
+
+| | apklayer | start | droidloom | start |
+| --- | --- | --- | --- | --- |
+| Organic Maps | works | 8 s | works | 0.5 s |
+| VLC | works | 9 s | works | 0.4 s |
+| Telegram | works, to the login | 11 s | works, to the login | 0.6 s |
+| Firefox | works; quits when its window starts hidden | 9 s | works | 0.8 s |
+| A taxi application | works | 11 s | works | 0.7 s |
+| A city guide with a map | works | not measured | works | 0.6 s |
+| A government services application | works, to its set-up before the login; not over the VPN | 35 s | the same | 1.1 s |
+| An online shop | refused by its own bot check | - | works | 2.3 s |
+
+Installing takes 13-26 s from an APK in apklayer (it converts the code to JVM classes) and 3-10 s in droidloom; a 300 MB
+application takes about 4 minutes and 1.5 minutes from the store, with the download.
+
 ## Known problems
 
 apklayer:
