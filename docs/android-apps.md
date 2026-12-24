@@ -50,11 +50,30 @@ measure, but the difference is far larger than that.
 Installing takes 13-26 s from an APK in apklayer (it converts the code to JVM classes) and 3-10 s in droidloom; a 300 MB
 application takes about 4 minutes and 1.5 minutes from the store, with the download.
 
+## Banks
+
+Five bank and payment applications, to the login screen and no further; every permission refused, no VPN.
+
+| | droidloom | apklayer |
+| --- | --- | --- |
+| Reach the login | all five | three |
+| Quit at the start | none | two: their protection library does not load, or a method of theirs is too long for the JVM |
+
+Before a login, know what keeps the data:
+
+- The phone's disk is not encrypted and its screen has no lock.
+- droidloom's key store is software (`keymint-service.nonsecure`), so an application's keys are files on that disk.
+- droidloom tells applications that this is a Pixel 7 Pro with a verified boot. That is its default, not ours, and not
+  true here. A bank may check more after the login.
+- droidloom keeps adb on, for the phone's user: any program of that user can see and press Android's screen.
+- SELinux is off inside droidloom.
+
 ## Known problems
 
 apklayer:
 
 - Our patches are in `nix/patches/apklayer`, and upstream as pull requests 20 to 23.
+- A Java method above 64 KB of JVM code cannot be converted; protection libraries have such methods.
 - Once in about ten searches the map application's picture froze while its main thread still ran. Not explained.
 - Every "appop" permission (draw over other apps, usage statistics) is granted at install, without a question.
 - Its sandbox is off by default upstream, and then an application can read the user's whole home. Here it is on
