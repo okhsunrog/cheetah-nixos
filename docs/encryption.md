@@ -18,6 +18,10 @@ Titan M2, firmware 0.3.2, 64 slots:
 - Android on the other slot of the phone uses slot 0. Never write that one.
 - The right key opens a slot, a wrong one does not. The fifth different wrong key makes the slot wait 60 s, for the right key
   too. The same wrong key again is not counted.
+- The count survives a restart of the phone, and so does the wait: 32 of 60 s were left after a reboot. The sixth wrong key
+  makes it 5 minutes. (Further steps, from the Pixel 6 project's reading of the firmware: 15, 30, 90 minutes, 4, 12, 36 hours,
+  4, 13, 41, 123 days, 1, 3, 9 years.)
+- Writing the slot again starts it afresh.
 - `EraseValue` answers status 1. Write random bytes under a random key instead.
 
 Files on the root file system (`tune2fs -O encrypt /dev/sda32`, done while mounted; the boot menu still reads it):
@@ -42,7 +46,7 @@ Delete the encrypted directories, then, with the file system unmounted: `debugfs
 
 ## Next
 
-1. A key made from the PIN and a Titan slot, and a long recovery phrase beside it.
+1. A key made from a PIN of 6 random digits and a Titan slot, and a long recovery phrase beside it.
 2. A lock screen with the PIN, shown before the user's session has its files.
 3. Moving `/home` and droidloom's data, with a backup.
 
