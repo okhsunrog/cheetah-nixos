@@ -12,7 +12,10 @@ writing a slot destroys what was in it: `test` wants the slots Android uses, and
   titan.py info                          firmware version, number of slots, sizes
   titan.py timeout SLOT                  how long the slot makes a reader wait now (changes nothing)
   titan.py test SLOT --used 0,1          writes a random value to SLOT, reads it with the right and
-                                         with wrong keys, waits once (a minute), erases it
+                                         with wrong keys, waits once (a minute), overwrites it
+
+EraseValue (method 3) answers status 1 on this chip's firmware (0.3.2), so a slot is cleared by
+writing random bytes under a random key that nobody keeps.
 """
 
 import argparse
@@ -24,7 +27,7 @@ import sys
 import time
 
 NUGGET, WEAVER = 0x00, 0x03
-GET_CONFIG, WRITE, READ, ERASE_VALUE, _WARM_UP, GET_TIMEOUT = range(6)
+GET_CONFIG, WRITE, READ, _ERASE_VALUE, _WARM_UP, GET_TIMEOUT = range(6)
 REQUEST = struct.Struct("=BBHIQII")  # struct gsc_ioc_nos_call_req
 NOS_CALL = 1 << 30 | REQUEST.size << 16 | ord("c") << 8 | 3
 OK, WRONG_KEY, THROTTLED = range(3)
@@ -135,9 +138,9 @@ def test(slot: int, used: set[int]) -> None:
         check("and opens it after that", read(slot, key)[:2] == (OK, value))
         check("which ends the waiting", timeout(slot) == 0)
     finally:
-        call(WEAVER, ERASE_VALUE, message(slot))
+        call(WEAVER, WRITE, message(slot, secrets.token_bytes(key_size), secrets.token_bytes(value_size)))
     result, got, _ = read(slot, key)
-    check("erased", got != value, f"result {result}")
+    check("overwritten: the old key opens nothing", result == WRONG_KEY and not got)
 
 
 def main() -> None:
