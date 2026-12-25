@@ -49,6 +49,8 @@ CSS
     inherit hash;
   };
   mpv = pkgs.mpv.override {
+    # The shell's media card and the keys of headphones reach it over MPRIS.
+    scripts = [ pkgs.mpvScripts.mpris ];
     mpv-unwrapped = (pkgs.mpv-unwrapped.override { ffmpeg = ffmpeg-v4l2; }).overrideAttrs (old: {
       patches = (old.patches or [ ]) ++ [
         (mpvCommit "1800573999b29a145de3eb303a0b51d840a6b3de" "sha256-3Ov78qB+37/UWGaWrlHmZt4Bxj9YDxb1DkW4cEw2+EU=")

@@ -13,11 +13,14 @@ in
     nautilus # files
     loupe # pictures
     papers # PDF
+    amberol # music
     gnome-clocks # alarms ring while the phone is awake only
     (lib.hiPrio (hidden [ "org.freedesktop.IBus.Setup" "qv4l2" "qvidcap" "rygel-preferences" ]))
   ];
   xdg.mime.defaultApplications =
     lib.genAttrs [ "image/jpeg" "image/png" "image/webp" "image/gif" "image/heic" "image/avif" "image/svg+xml" ] (_: "org.gnome.Loupe.desktop")
+    // lib.genAttrs [ "audio/flac" "audio/mpeg" "audio/mp4" "audio/ogg" "audio/opus" "audio/x-opus+ogg" "audio/x-vorbis+ogg" "audio/x-wav" "audio/aac" ] (_: "io.bassi.Amberol.desktop")
+    // lib.genAttrs [ "video/mp4" "video/webm" "video/x-matroska" "video/quicktime" "video/mpeg" ] (_: "mpv.desktop")
     // {
       "application/pdf" = "org.gnome.Papers.desktop";
       "inode/directory" = "org.gnome.Nautilus.desktop";
