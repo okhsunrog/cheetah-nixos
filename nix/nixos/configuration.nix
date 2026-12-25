@@ -136,7 +136,7 @@ in
     vim htop usbutils pciutils i2c-tools evtest dtc e2fsprogs file lsof strace tmux git
     zellij rio.terminfo
     # debugging and measuring on the phone itself
-    binutils psmisc jq grim wl-clipboard iw sqlite ripgrep powertop stress-ng bc libinput
+    binutils psmisc jq grim libnotify wl-clipboard iw sqlite ripgrep powertop stress-ng bc libinput
     (python3.withPackages (p: [ p.numpy ]))
     # the KM003C meter app (pkgs/km003c-slint.nix); its udev rule is in hardware.nix
     km003c-slint
