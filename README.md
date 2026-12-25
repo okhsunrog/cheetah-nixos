@@ -2,10 +2,10 @@
 
 ## Start here · 2026-12-25
 
-The development Pixel runs **NixOS generation 146 with Linux 7.4.0-cheetah on slot B**. Android CP4A
+The development Pixel runs **NixOS generation 152 with Linux 7.4.0-cheetah on slot B**. Android CP4A
 remains on A. A short press of Power toggles the display, a held one opens the menu with Sleep.
 The owner's files are encrypted with a key that the Titan M2 gives back at the start, so the phone starts by itself.
-The screen lock with a PIN is there and off. Android applications run in droidloom, which starts with the first of them.
+The screen lock with a PIN and a finger is there and off. Android applications run in droidloom, which starts with the first of them.
 Qi is enabled, USB takes priority and the saved charge thresholds are 75/80%.
 Pocketboot selects the kernel and DTB from the generation. Generation 105 retains the previous 7.4 build, and generation 104 retains 7.3.8.
 This is a dated snapshot. Recheck the device before a new experiment.
