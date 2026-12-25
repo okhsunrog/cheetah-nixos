@@ -2,8 +2,9 @@
 //! starts one of these for every connection (nix/nixos/finger.nix). The end of the connection ends the search for a finger.
 //!
 //!     {"do":"status"}                  {"ready":true,"fingers":[12],"pin":null}
-//!     {"do":"look"}                    {"finger":"wait"}, then any of "seen", "again", "no", and at last "open" or "pin"
-//!     {"do":"add","pin":"271828"}      {"left":38} for each touch, then {"added":12}
+//!     {"do":"look"}                    {"finger":"wait","at":[717,2360,121]}, then any of "seen", "again" and "no", and at last
+//!                                      "open" or "pin". `at` is the sensor's middle and radius on the upright panel.
+//!     {"do":"add","pin":"271828"}      the same "wait", then {"left":38} for each touch and {"added":12}
 //!     {"do":"forget","id":12,"pin":"271828"}        {"ok":true}
 //!
 //! `pin` says why only the PIN opens now: restart, old, tired, broken or nobody. A wrong PIN is {"refused":true}, a failure
@@ -11,7 +12,7 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::fd::AsRawFd;
 use std::os::unix::net::UnixStream;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -33,6 +34,7 @@ enum Request {
 #[serde(untagged)]
 enum Answer {
     Status { ready: bool, fingers: Vec<i32>, pin: Option<Why> },
+    Place { finger: Finger, at: [i32; 3] },
     Look { finger: Finger, #[serde(skip_serializing_if = "Option::is_none")] why: Option<Why> },
     Left { left: u32 },
     Added { added: i32 },
@@ -140,7 +142,7 @@ fn right_pin(places: &Places, pin: Option<&str>) -> Result<Option<bool>, String>
         let mut request = Zeroizing::new(String::with_capacity(64));
         match pin {
             // Digits only, so nothing in it can end the string.
-            Some(pin) if pin.len() <= 12 && pin.bytes().all(|b| b.is_ascii_digit()) => {
+            Some(pin) if (1..=12).contains(&pin.len()) && pin.bytes().all(|b| b.is_ascii_digit()) => {
                 request.push_str("{\"do\":\"check\",\"pin\":\"");
                 request.push_str(pin);
                 request.push_str("\"}\n");
@@ -256,11 +258,11 @@ fn look(places: &Places, client: i32, say: &mut dyn FnMut(Answer) -> Result<(), 
         bridge.finish("RESETLOCKOUT", |s| *s == Said::Done).map_err(|e| e.to_string())?;
         memory.save()?;
     }
-    say(finger(Finger::Wait))?;
+    say(Answer::Place { finger: Finger::Wait, at: bridge.place })?;
     operate(&mut bridge, client, "AUTH", &mut |said| {
         match said {
             Said::Down => say(finger(Finger::Seen))?,
-            Said::Picture { good: false } => say(finger(Finger::Again))?,
+            Said::Poor => say(finger(Finger::Again))?,
             Said::Match => {
                 memory.tries.right();
                 memory.save()?;
@@ -294,11 +296,12 @@ fn add(places: &Places, client: i32, pin: &str, say: &mut dyn FnMut(Answer) -> R
         return say(Answer::Refused { refused: true });
     }
     let mut bridge = bridge(places)?;
+    say(Answer::Place { finger: Finger::Wait, at: bridge.place })?;
     operate(&mut bridge, client, "ENROLL", &mut |said| {
         match said {
             Said::Left(left) => say(Answer::Left { left })?,
             Said::Down => say(Answer::Look { finger: Finger::Seen, why: None })?,
-            Said::Picture { good: false } => say(Answer::Look { finger: Finger::Again, why: None })?,
+            Said::Poor => say(Answer::Look { finger: Finger::Again, why: None })?,
             Said::Enrolled(added) => return say(Answer::Added { added }).map(|()| Next::End),
             Said::Failed(code) => return Err(format!("the finger was not added: error {code}")),
             Said::Locked => return Err("the sensor has locked itself".into()),
@@ -324,28 +327,29 @@ fn answer(places: &Places, request: Request, client: i32, say: &mut dyn FnMut(An
     }
 }
 
+/// `say` gets each line without its end.
+pub fn answer_line(places: &Places, line: &str, client: i32, say: &mut dyn FnMut(String) -> Result<(), String>) {
+    let mut tell = |answer: Answer| say(serde_json::to_string(&answer).map_err(|e| e.to_string())?);
+    let done = match serde_json::from_str(line) {
+        Ok(request) => answer(places, request, client, &mut tell),
+        // Not serde's own words: they may have the PIN in them.
+        Err(_) => Err("not a request".into()),
+    };
+    if let Err(error) = done {
+        eprintln!("{error}");
+        // The client may be the one that is gone.
+        let _ = tell(Answer::Error { error });
+    }
+}
+
 pub fn serve(places: &Places) -> Result<(), String> {
     let stdin = std::io::stdin();
     let mut line = Zeroizing::new(String::new());
     stdin.lock().take(256).read_line(&mut line).map_err(|e| e.to_string())?;
-    let client = stdin.as_raw_fd();
-    let mut say = |answer: Answer| {
-        let text = serde_json::to_string(&answer).map_err(|e| e.to_string())?;
+    answer_line(places, &line, stdin.as_raw_fd(), &mut |text| {
         // One write: a line is never seen half.
         let mut out = std::io::stdout();
         out.write_all(format!("{text}\n").as_bytes()).and_then(|()| out.flush()).map_err(|e| e.to_string())
-    };
-    let done = match serde_json::from_str(&line) {
-        Ok(request) => answer(places, request, client, &mut say),
-        // Not serde's own words: they may have the PIN in them.
-        Err(_) => Err("not a request".into()),
-    };
-    done.or_else(|error: String| {
-        eprintln!("{error}");
-        say(Answer::Error { error })
-    })
-}
-
-pub fn directory(places: &Places) -> Option<&Path> {
-    places.tries.parent()
+    });
+    Ok(())
 }

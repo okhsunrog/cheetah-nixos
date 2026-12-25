@@ -4,6 +4,8 @@ mod binderfs;
 mod bridge;
 mod rules;
 mod serve;
+#[cfg(test)]
+mod tests;
 
 use std::path::Path;
 use std::process::ExitCode;

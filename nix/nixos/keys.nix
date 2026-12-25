@@ -63,7 +63,7 @@
       SyslogLevel = "err";
       LogLevelMax = "notice";
       RuntimeMaxSec = 20;
-      ReadWritePaths = [ "/var/lib/cheetah-keys" ];
+      ReadWritePaths = [ "/var/lib/cheetah-keys" "/run/cheetah-keys" ];
       ProtectSystem = "strict";
       ProtectHome = "read-only";
       PrivateTmp = true;

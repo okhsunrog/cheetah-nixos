@@ -14,7 +14,7 @@ in
 {
   options.cheetah.finger.stage = lib.mkOption {
     type = lib.types.nullOr (lib.types.enum [ "storage" "apploader" "keys" "hal" "bridge" ]);
-    default = null;
+    default = "bridge";
     description = "How far to start at boot; null leaves it to `systemctl start cheetah-finger-hal`.";
   };
 
@@ -26,6 +26,43 @@ in
     boot.blacklistedKernelModules = [ "sg" "goodix_fp" ];
 
     environment.systemPackages = [ cheetah-finger fingerprint.runner ];
+
+    # The lock screen's way in (finger/src/serve.rs): a connection is one look for a finger, by a process of its own, and ends
+    # with it. The rules are on this side: when only the PIN opens, how many misses.
+    services.cheetah-shell.fingerSocket = "/run/cheetah-finger/look.sock";
+    systemd.sockets.cheetah-finger = {
+      description = "Fingerprints for the lock screen";
+      wantedBy = [ "sockets.target" ];
+      socketConfig = {
+        ListenStream = "/run/cheetah-finger/look.sock";
+        SocketUser = config.services.cheetah-shell.user;
+        SocketMode = "0600";
+        Accept = true;
+        MaxConnections = 4;
+      };
+    };
+    systemd.services."cheetah-finger@" = {
+      description = "Fingerprints for the lock screen";
+      unitConfig.CollectMode = "inactive-or-failed";
+      serviceConfig = {
+        ExecStart = "${lib.getExe cheetah-finger} serve";
+        StandardInput = "socket";
+        StandardOutput = "socket";
+        StandardError = "journal";
+        SyslogLevel = "err";
+        LogLevelMax = "notice";
+        ReadWritePaths = [ "/run/cheetah-finger" ];
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        PrivateTmp = true;
+        PrivateNetwork = true;
+        PrivateDevices = true;
+        RestrictAddressFamilies = [ "AF_UNIX" ];
+        NoNewPrivileges = true;
+        ProtectKernelModules = true;
+        ProtectControlGroups = true;
+      };
+    };
 
     systemd.services.cheetah-finger-hal = {
       description = "Fingerprint sensor (Google's programs and the bridge to them)";

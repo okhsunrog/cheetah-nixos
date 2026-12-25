@@ -8,7 +8,7 @@
  /* Sensor defaults (stock cheetah); getSensorProps() replaces them. */
  static int32_t sensor_x = 720, sensor_y = 2360, sensor_r = 120;
  /* The panel in pixels, the frame of the HAL's sensor location (--panel;
-@@ -922,7 +921,16 @@
+@@ -922,7 +921,23 @@
   * from going on as a long press on the wallpaper. */
  static bool sensor_contact;
  static bool finger;		/* the HAL was told a finger is down */
@@ -19,6 +19,13 @@
 + */
 +#define REST_MS			60
 +#define LIT_MS			3000	/* of one contact, whatever it does */
++/*
++ * The HAL often takes the first picture for a partial one and then waits for
++ * another touch. The finger is still there: look again.
++ */
++#define LOOKS			3	/* at one contact */
++static int looks;
++static bool look_again;
 +static int32_t landed_tracking = -1;	/* the contact that landed on the sensor */
 +static int64_t landed_at, landed_x, landed_y;
 +static bool touch_inside, used_up;
@@ -26,7 +33,7 @@
  static bool lhbm_lit;
  
  static void lhbm(bool on)
-@@ -936,7 +944,6 @@
+@@ -936,7 +951,6 @@
  	if (fd >= 0)
  		close(fd);
  	lhbm_lit = on && ok;
@@ -34,7 +41,18 @@
  }
  
  static int32_t touch_max_x, touch_max_y;	/* 0: unknown, no scaling */
-@@ -1072,6 +1079,7 @@
+@@ -1036,6 +1050,10 @@
+ 	int32_t value;
+ };
+ 
++/* AcquiredInfo of the AIDL */
++#define ACQ_PARTIAL		2
++#define ACQ_INSUFFICIENT	3
++
+ #define EV_SYN_			0
+ #define EV_ABS_			3
+ #define ABS_MT_SLOT_		0x2f
+@@ -1072,6 +1090,7 @@
  
  static void touch_events(bool capturing)
  {
@@ -42,7 +60,7 @@
  	struct input_event_ ev[32];
  	ssize_t n = read(touch_fd, ev, sizeof(ev));
  
-@@ -1092,7 +1100,25 @@
+@@ -1092,7 +1111,26 @@
  			int64_t dy = scale(touch_y, touch_max_y, panel_h) - sensor_y;
  			int64_t r = sensor_r * 3 / 2;	/* some slack at the rim */
  			bool inside = dx * dx + dy * dy <= r * r;
@@ -56,6 +74,7 @@
 +				landed_x = dx;
 +				landed_y = dy;
 +				used_up = false;
++				looks = 0;
 +			} else if (landed_tracking >= 0 && !finger) {
 +				/* it moves on: a swipe that began on the sensor */
 +				int64_t mx = dx - landed_x, my = dy - landed_y;
@@ -69,7 +88,30 @@
  
  			sensor_contact = touch_tracking >= 0 && (sensor_contact || inside);
  
-@@ -1569,6 +1595,10 @@
+@@ -1169,6 +1207,10 @@
+ 
+ static void op_done(void)
+ {
++	/* one answer to a contact: a finger that stays is not a second miss */
++	used_up = true;
++	touch_inside = false;
++	look_again = false;
+ 	if (finger)
+ 		pointer(false);
+ 	if (lhbm_lit)
+@@ -1336,8 +1378,10 @@
+ 
+ 	switch (e->code) {
+ 	case CB_ACQUIRED:
+-		if (capturing())
++		if (capturing()) {
+ 			reply("ACQUIRED %d %d", e->a, e->b);
++			look_again = e->a == ACQ_PARTIAL || e->a == ACQ_INSUFFICIENT;
++		}
+ 		return;
+ 	case CB_ENROLLMENT_PROGRESS:
+ 		if (op != OP_ENROLL)
+@@ -1569,6 +1613,10 @@
  		int timeout = 500;
  		struct event e;
  
@@ -80,7 +122,7 @@
  		if (poll(fds, 4, timeout) < 0 && errno != EINTR)
  			return 1;
  		if (fds[0].revents & POLLIN && read(events[0], &e, sizeof(e)) == sizeof(e))
-@@ -1579,9 +1609,15 @@
+@@ -1579,9 +1627,22 @@
  			new_client();
  		if (client_fd >= 0 && fds[2].revents & (POLLIN | POLLHUP | POLLERR))
  			client_input();
@@ -90,6 +132,13 @@
 +		if (capturing() && touch_inside && !finger &&
 +		    now_ms() - landed_at >= REST_MS && !inhibited())
 +			pointer(true);
++		if (look_again) {
++			look_again = false;
++			if (capturing() && finger && touch_inside && ++looks < LOOKS) {
++				pointer(false);
++				pointer(true);
++			}
++		}
 +		/* something wet or a palm: the next contact may try again */
 +		if (finger && now_ms() - finger_since > LIT_MS) {
 +			used_up = true;

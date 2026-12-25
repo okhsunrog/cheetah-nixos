@@ -7,12 +7,13 @@ use std::time::Duration;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Said {
-    Ready,
+    /// The middle of the sensor and its radius, in pixels of the upright panel.
+    Ready([i32; 3]),
     /// A finger rests on the sensor, or has left it.
     Down,
     Up,
-    /// A picture. Good ones are followed by a result, the others were partial, dirty or too short.
-    Picture { good: bool },
+    /// A picture that says nothing: partial, dirty, too short.
+    Poor,
     /// Enrolling: touches that are left.
     Left(u32),
     Enrolled(i32),
@@ -33,10 +34,11 @@ pub fn parse(line: &str) -> Said {
     let word = words.next().unwrap_or_default();
     let numbers: Vec<i32> = words.map_while(|w| w.parse().ok()).collect();
     match (word, &numbers[..]) {
-        ("READY", _) => Said::Ready,
+        ("READY", [x, y, r]) => Said::Ready([*x, *y, *r]),
         ("FINGER", _) if line.ends_with("DOWN") => Said::Down,
         ("FINGER", _) if line.ends_with("UP") => Said::Up,
-        ("ACQUIRED", [code, ..]) => Said::Picture { good: *code == 1 },
+        // AcquiredInfo of the AIDL: 1 is a good one, 7 the maker's, 8 the start, 12 another try by itself.
+        ("ACQUIRED", [2..=6 | 9..=11 | 13, ..]) => Said::Poor,
         ("PROGRESS", [_, left]) => Said::Left((*left).max(0) as u32),
         ("ENROLLED", [id]) => Said::Enrolled(*id),
         ("MATCH", _) => Said::Match,
@@ -53,15 +55,19 @@ pub fn parse(line: &str) -> Said {
 pub struct Bridge {
     socket: UnixStream,
     buffer: Vec<u8>,
+    pub place: [i32; 3],
 }
 
 impl Bridge {
     pub fn connect(path: &Path) -> Result<Self> {
         let socket = UnixStream::connect(path)?;
         socket.set_write_timeout(Some(Duration::from_secs(2)))?;
-        let mut bridge = Self { socket, buffer: Vec::new() };
+        let mut bridge = Self { socket, buffer: Vec::new(), place: [0; 3] };
         match bridge.wait(Duration::from_secs(5))? {
-            Said::Ready => Ok(bridge),
+            Said::Ready(place) => {
+                bridge.place = place;
+                Ok(bridge)
+            }
             other => Err(Error::other(format!("the bridge greets with {other:?}"))),
         }
     }
@@ -119,12 +125,14 @@ impl Bridge {
 #[test]
 fn the_lines_of_the_bridge() {
     for (line, said) in [
-        ("READY 717 2360 121", Said::Ready),
+        ("READY 717 2360 121", Said::Ready([717, 2360, 121])),
         ("FINGER DOWN", Said::Down),
         ("FINGER UP", Said::Up),
         ("FINGER NEEDED", Said::Other),
-        ("ACQUIRED 1 0", Said::Picture { good: true }),
-        ("ACQUIRED 2 0", Said::Picture { good: false }),
+        ("ACQUIRED 8 0", Said::Other),
+        ("ACQUIRED 1 0", Said::Other),
+        ("ACQUIRED 2 0", Said::Poor),
+        ("ACQUIRED 11 0", Said::Poor),
         ("PROGRESS 803651138 34", Said::Left(34)),
         ("ENROLLED -7", Said::Enrolled(-7)),
         ("MATCH 803651138", Said::Match),

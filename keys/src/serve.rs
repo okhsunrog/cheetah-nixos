@@ -50,6 +50,27 @@ struct Answer {
 
 const LONGEST: u64 = 256;
 
+/// When a PIN was right the last time, in seconds of the phone's uptime. A
+/// finger may open the lock screen for some time after that (finger/src). Gone
+/// with a restart, which is as it should be.
+const RIGHT: &str = "/run/cheetah-keys/right-pin";
+
+fn right(there_is_one: bool) {
+    let done = if there_is_one {
+        let mut t = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+        // SAFETY: the call writes one timespec.
+        unsafe { libc::clock_gettime(libc::CLOCK_BOOTTIME, &mut t) };
+        let new = format!("{RIGHT}.new");
+        std::fs::write(&new, format!("{}\n", t.tv_sec)).and_then(|()| std::fs::rename(&new, RIGHT))
+    } else {
+        std::fs::remove_file(RIGHT)
+    };
+    match done {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => eprintln!("{RIGHT}: {e}"),
+        _ => {}
+    }
+}
+
 pub fn serve(s: &Setup) -> Result<(), String> {
     let mut line = Zeroizing::new(String::new());
     std::io::stdin()
@@ -131,12 +152,14 @@ fn answer(s: &Setup, request: Request) -> Result<(), Refused> {
     let parse = |text: &str| Pin::parse(text).ok_or(failed("a PIN has six digits"));
     match request {
         Request::Status => Ok(()),
-        Request::Check { pin } => check(s, &parse(&pin)?),
+        Request::Check { pin } => check(s, &parse(&pin)?).inspect(|()| right(true)),
         Request::Set { old, new } => {
             let old = old.map(|old| parse(&old)).transpose()?;
-            change(s, Some(old.as_ref()), Some(&parse(&new)?))
+            change(s, Some(old.as_ref()), Some(&parse(&new)?)).inspect(|()| right(true))
         }
-        Request::Remove { old } => change(s, Some(Some(&parse(&old)?)), None),
+        Request::Remove { old } => {
+            change(s, Some(Some(&parse(&old)?)), None).inspect(|()| right(false))
+        }
     }
 }
 
