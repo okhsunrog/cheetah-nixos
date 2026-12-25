@@ -32,7 +32,23 @@ let
       }
     }
 CSS
-    zip -q -X browser.zip "$css"
+    # The new tab page keeps an empty column of 150 px on each side.
+    newtab=chrome/browser/builtin-addons/newtab/data/css/activity-stream.css
+    mkdir -p "$(dirname "$newtab")"
+    unzip -p browser.zip "$newtab" > "$newtab"
+    grep -q -- '--side-col-width:' "$newtab"
+    cat >> "$newtab" <<'CSS'
+    @media (max-width: 720px) {
+      .nova-enabled.container {
+        grid-template-columns: 0 minmax(0, 1fr) 0;
+        column-gap: 0;
+        padding-inline: 12px;
+      }
+      .nova-enabled :is(.sidebar-inline-start, .sidebar-inline-end) { display: none; }
+      .nova-enabled .top-sites-list { grid-template-columns: repeat(3, auto); }
+    }
+CSS
+    zip -q -X browser.zip "$css" "$newtab"
     unzip -tq browser.zip
     mv browser.zip "$out"
   '';
