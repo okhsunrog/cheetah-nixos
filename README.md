@@ -2,7 +2,7 @@
 
 ## Start here · 2026-12-25
 
-The development Pixel runs **NixOS generation 145 with Linux 7.4.0-cheetah on slot B**. Android CP4A
+The development Pixel runs **NixOS generation 146 with Linux 7.4.0-cheetah on slot B**. Android CP4A
 remains on A. A short press of Power toggles the display, a held one opens the menu with Sleep.
 The owner's files are encrypted with a key that the Titan M2 gives back at the start, so the phone starts by itself.
 The screen lock with a PIN is there and off. Android applications run in droidloom, which starts with the first of them.
@@ -21,6 +21,7 @@ This is a dated snapshot. Recheck the device before a new experiment.
 | What can the haptic driver play? | [Haptics](docs/haptics.md) |
 | How are the files encrypted, and what does the PIN do? | [Encryption](docs/encryption.md) · [the PIN in the shell](https://github.com/okhsunrog/cheetah-shell/blob/main/docs/0022-pin.md) |
 | How do Android applications run? | [Android applications](docs/android-apps.md) · [their windows in the shell](https://github.com/okhsunrog/cheetah-shell/blob/main/docs/0024-android-windows.md) |
+| How do I switch between Linux and Android? | [Two systems](docs/two-systems.md) |
 | What would unlocking with a finger take? | [Fingerprint](docs/fingerprint.md) |
 | How does our compositor compare with Catacomb? | [Source comparison and experiments](docs/catacomb-comparison.md) |
 

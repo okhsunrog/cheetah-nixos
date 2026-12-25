@@ -9,7 +9,7 @@ working Android on slot A. Built on the hardware work of [Omamobile](https://git
 - Slot A: Android (stock CP4A + KernelSU Next), its own 64 GiB `userdata`.
 - Slot B: our boot images (`boot`, `init_boot`, `vendor_boot`, `vendor_kernel_boot`, `dtbo`).
 - `linux` (LUN0 partition 32, 165 GiB, ext4 label `nixos`): the NixOS root.
-- Switch OS: `fastboot --set-active=a|b`. Linux marks slot B successful on every good boot.
+- Switch OS: from Settings, or with a cable `fastboot --set-active=a|b` ([two systems](../docs/two-systems.md)). Linux marks slot B successful on every good boot.
 
 ## Pieces
 

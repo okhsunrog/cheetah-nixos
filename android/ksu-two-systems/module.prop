@@ -1,0 +1,6 @@
+id=two_systems
+name=Linux on the other slot
+version=1.0
+versionCode=1
+author=okhsunrog
+description=The next restart starts Linux. The button switches between that and staying in Android.

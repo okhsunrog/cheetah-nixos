@@ -83,6 +83,7 @@
           inherit extraKernelModules;
           gnssd = cross.callPackage ./pkgs/cheetah-gnssd.nix { };
           cheetah-keys = cross.callPackage ./pkgs/cheetah-keys.nix { };
+          cheetah-slot = cross.callPackage ./pkgs/cheetah-slot.nix { };
         };
         modules = [
           ./nixos/configuration.nix
@@ -91,6 +92,7 @@
           ./nixos/android.nix
           ./nixos/gnss.nix
           ./nixos/keys.nix
+          ./nixos/slot.nix
           cheetah-shell.nixosModules.default
           {
             services.cheetah-shell = {
@@ -99,6 +101,8 @@
               package = cheetah-shell.packages.${build}.phone;
               # Checked by cheetah-keys (nixos/keys.nix).
               pinSocket = "/run/cheetah-keys/pin.sock";
+              # nixos/slot.nix
+              otherSystem = { name = "Android"; service = "cheetah-other-system.service"; };
             };
             systemd.services.cheetah-shell.serviceConfig.WorkingDirectory = "~";
           }

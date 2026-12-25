@@ -1,0 +1,12 @@
+[package]
+name = "cheetah-slot"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Which of the phone's two systems the bootloader starts next"
+
+[dependencies]
+libc = "0.2"
+
+[profile.release]
+strip = true
