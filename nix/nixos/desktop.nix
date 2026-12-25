@@ -1,12 +1,20 @@
 # What an ordinary phone has beside its shell: programs for files, and defaults for applications.
 { lib, pkgs, ... }:
 
+let
+  # Entries of other packages that are of no use among a phone's applications.
+  hidden = ids: pkgs.runCommand "hidden-applications" { } (lib.concatMapStrings (id: ''
+    mkdir -p $out/share/applications
+    printf '[Desktop Entry]\nType=Application\nName=${id}\nNoDisplay=true\n' > $out/share/applications/${id}.desktop
+  '') ids);
+in
 {
   environment.systemPackages = with pkgs; [
     nautilus # files
     loupe # pictures
     papers # PDF
     gnome-clocks # alarms ring while the phone is awake only
+    (lib.hiPrio (hidden [ "org.freedesktop.IBus.Setup" "qv4l2" "qvidcap" "rygel-preferences" ]))
   ];
   xdg.mime.defaultApplications =
     lib.genAttrs [ "image/jpeg" "image/png" "image/webp" "image/gif" "image/heic" "image/avif" "image/svg+xml" ] (_: "org.gnome.Loupe.desktop")
