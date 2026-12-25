@@ -1,6 +1,6 @@
 # Unlocking with a finger on the Pixel 7 Pro
 
-Research, 25 December 2026. Nothing was built, nothing ran on the phone, nothing from `upstream/` was executed.
+Research, 25 December 2026. Nothing was built, only stage 0 was tried on the phone, nothing from `upstream/` was executed.
 
 How sure each statement is:
 
@@ -27,6 +27,9 @@ Paths:
    - **Android on slot A is alive here** (`notes/NOTES.md:83`). Omamobile assumes it is gone (`om/RES:422-427`, `om/PLAN:163`).
      The first start of Trusty's storage from Linux makes Android's own copy worthless, and that cannot be undone. See 4.1.
 4. So the first step costs nothing: add a finger **in Android on slot A** and see whether it unlocks. If not, stop.
+   **Done on 25 December 2026, it works.** Enrolled in 21 s. The first 13 touches in a row matched, 15 in all, in 0.16 to 0.19 s;
+   7 were refused, in 0.28 to 0.36 s. The blank `mfg_data` does not matter for this sensor: its application misses a temperature
+   base and two files with dark pictures, says so at the start and goes on. [V, Android's log]
 
 ## 1. How it works at Omamobile
 
