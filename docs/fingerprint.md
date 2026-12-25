@@ -319,7 +319,8 @@ not help. It is the owner's decision, not an agent's.
 
 1. Has a finger ever worked on this phone, and was the display ever replaced? The calibration is blank and the phone was bought used or as a test device
    (`notes/NOTES.md:8` says only "bought for experiments").
-2. Does Android on slot A have a screen lock now, or anything worth keeping?
+2. Answered on 25 December 2026: Android on slot A has no screen lock and no fingers. Stage 5 takes nothing from it that is in use.
+   Stage 0 needs a PIN there for a moment; remove it afterwards.
 3. Is it acceptable that every start of Android deletes the fingers in Linux, and the other way round?
 4. 72 or 24 hours until the PIN?
 
