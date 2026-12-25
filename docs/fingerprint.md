@@ -214,6 +214,14 @@ This is where we differ most from Omamobile.
 - **TDP** is the dangerous one, because Trusty does not simply clear it. It has not been written since January 2023, not by the factory reset or the flashing
   of 9 December either [V, dates in our persist backup]. The runner refuses to start if it or its copy changes.
 
+**There is a way around it: two stores.** [V, on the phone, 25 December 2026] Trusty's storage knows a second system on the same phone,
+meant for Android's test images. If the main file `/data/vendor/ss/0` cannot be opened, it takes `alternate/0`. The block in the
+RPMB then holds both states, the active one and a backup of the other, and each system finds its own again
+(`super.c`, `fs_init_from_super()`: "Swapping super-block with alternate"). Tried within Android: a directory in place of `0`, one
+start with the alternate store, the file put back, and TD was loaded as it had been, not cleared. TDP is one for both and was not
+written. So Android keeps the main store and Linux gets the alternate one: a directory named `0` is all it takes. A clear of the
+alternate store does not touch the other; only a device that has shrunk would do that, and both are files here.
+
 ### 4.2 The others
 
 | Risk | How bad | Omamobile's guard | For us |

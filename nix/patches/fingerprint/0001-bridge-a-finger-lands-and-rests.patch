@@ -1,0 +1,101 @@
+--- a/fingerprint/bridge/omamobile-fp-bridge.c
++++ b/fingerprint/bridge/omamobile-fp-bridge.c
+@@ -236,7 +236,6 @@
+ /* --lhbm-first 1: light the circle before onPointerDown (the 9a) */
+ static bool lhbm_first;
+ /* The panel driver turns LHBM off after at most 3 s; refresh it meanwhile. */
+-#define LHBM_REFRESH_MS	2000
+ /* Sensor defaults (stock cheetah); getSensorProps() replaces them. */
+ static int32_t sensor_x = 720, sensor_y = 2360, sensor_r = 120;
+ /* The panel in pixels, the frame of the HAL's sensor location (--panel;
+@@ -922,7 +921,16 @@
+  * from going on as a long press on the wallpaper. */
+ static bool sensor_contact;
+ static bool finger;		/* the HAL was told a finger is down */
+-static int64_t finger_since, lhbm_at;
++/*
++ * Our lock screen opens with a swipe from the bottom, right across the sensor.
++ * Only a contact that lands on it and stays there is a finger to look at.
++ */
++#define REST_MS			60
++#define LIT_MS			3000	/* of one contact, whatever it does */
++static int32_t landed_tracking = -1;	/* the contact that landed on the sensor */
++static int64_t landed_at, landed_x, landed_y;
++static bool touch_inside, used_up;
++static int64_t finger_since;
+ static bool lhbm_lit;
+ 
+ static void lhbm(bool on)
+@@ -936,7 +944,6 @@
+ 	if (fd >= 0)
+ 		close(fd);
+ 	lhbm_lit = on && ok;
+-	lhbm_at = now_ms();
+ }
+ 
+ static int32_t touch_max_x, touch_max_y;	/* 0: unknown, no scaling */
+@@ -1072,6 +1079,7 @@
+ 
+ static void touch_events(bool capturing)
+ {
++	static int32_t seen_tracking = -1;
+ 	struct input_event_ ev[32];
+ 	ssize_t n = read(touch_fd, ev, sizeof(ev));
+ 
+@@ -1092,7 +1100,25 @@
+ 			int64_t dy = scale(touch_y, touch_max_y, panel_h) - sensor_y;
+ 			int64_t r = sensor_r * 3 / 2;	/* some slack at the rim */
+ 			bool inside = dx * dx + dy * dy <= r * r;
+-			bool on = capturing && touch_tracking >= 0 && inside;
++
++			if (touch_tracking < 0) {
++				landed_tracking = -1;
++			} else if (touch_tracking != seen_tracking) {
++				landed_tracking = inside ? touch_tracking : -1;
++				landed_at = now_ms();
++				landed_x = dx;
++				landed_y = dy;
++				used_up = false;
++			} else if (landed_tracking >= 0 && !finger) {
++				/* it moves on: a swipe that began on the sensor */
++				int64_t mx = dx - landed_x, my = dy - landed_y;
++
++				if (mx * mx + my * my > (int64_t)sensor_r * sensor_r / 4)
++					landed_tracking = -1;
++			}
++			seen_tracking = touch_tracking;
++			touch_inside = inside && landed_tracking >= 0 && !used_up;
++			bool on = capturing && touch_inside && now_ms() - landed_at >= REST_MS;
+ 
+ 			sensor_contact = touch_tracking >= 0 && (sensor_contact || inside);
+ 
+@@ -1569,6 +1595,10 @@
+ 		int timeout = 500;
+ 		struct event e;
+ 
++		/* a finger at rest sends no events */
++		if (capturing() && touch_inside && !finger)
++			timeout = 15;
++
+ 		if (poll(fds, 4, timeout) < 0 && errno != EINTR)
+ 			return 1;
+ 		if (fds[0].revents & POLLIN && read(events[0], &e, sizeof(e)) == sizeof(e))
+@@ -1579,9 +1609,15 @@
+ 			new_client();
+ 		if (client_fd >= 0 && fds[2].revents & (POLLIN | POLLHUP | POLLERR))
+ 			client_input();
+-		/* the finger still down: keep the circle lit past the panel's cap */
+-		if (finger && lhbm_lit && now_ms() - lhbm_at > LHBM_REFRESH_MS)
+-			lhbm(true);
++		if (capturing() && touch_inside && !finger &&
++		    now_ms() - landed_at >= REST_MS && !inhibited())
++			pointer(true);
++		/* something wet or a palm: the next contact may try again */
++		if (finger && now_ms() - finger_since > LIT_MS) {
++			used_up = true;
++			touch_inside = false;
++			pointer(false);
++		}
+ 		/* a cancel the HAL never answered */
+ 		if (op_ending && now_ms() - op_ending_since > 3000) {
+ 			say("no answer to cancel");

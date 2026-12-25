@@ -84,6 +84,7 @@
           gnssd = cross.callPackage ./pkgs/cheetah-gnssd.nix { };
           cheetah-keys = cross.callPackage ./pkgs/cheetah-keys.nix { };
           cheetah-slot = cross.callPackage ./pkgs/cheetah-slot.nix { };
+          cheetah-finger = cross.callPackage ./pkgs/cheetah-finger.nix { };
         };
         modules = [
           ./nixos/configuration.nix
@@ -93,6 +94,7 @@
           ./nixos/gnss.nix
           ./nixos/keys.nix
           ./nixos/slot.nix
+          ./nixos/finger.nix
           cheetah-shell.nixosModules.default
           {
             services.cheetah-shell = {
