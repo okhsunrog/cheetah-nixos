@@ -1,9 +1,11 @@
 # cheetah_dev: mainline Linux + NixOS on Pixel 7 Pro (cheetah, gs201)
 
-## Start here · 2026-12-21
+## Start here · 2026-12-25
 
-The development Pixel runs **NixOS generation 106 with Linux 7.4.0-cheetah on slot B**. Android CP4A
-remains on A. Power toggles the display. Suspend is explicit from the menu of a held Power key.
+The development Pixel runs **NixOS generation 145 with Linux 7.4.0-cheetah on slot B**. Android CP4A
+remains on A. A short press of Power toggles the display, a held one opens the menu with Sleep.
+The owner's files are encrypted with a key that the Titan M2 gives back at the start, so the phone starts by itself.
+The screen lock with a PIN is there and off. Android applications run in droidloom, which starts with the first of them.
 Qi is enabled, USB takes priority and the saved charge thresholds are 75/80%.
 Pocketboot selects the kernel and DTB from the generation. Generation 105 retains the previous 7.4 build, and generation 104 retains 7.3.8.
 This is a dated snapshot. Recheck the device before a new experiment.
@@ -17,6 +19,9 @@ This is a dated snapshot. Recheck the device before a new experiment.
 | Which components boot and how do I check them? | [NixOS board guide](nix/README.md) · [system sleep](nix/pkgs/cheetah-sleep/README.md) |
 | How do the cameras work? | [Cameras](docs/camera.md) |
 | What can the haptic driver play? | [Haptics](docs/haptics.md) |
+| How are the files encrypted, and what does the PIN do? | [Encryption](docs/encryption.md) · [the PIN in the shell](https://github.com/okhsunrog/cheetah-shell/blob/main/docs/0022-pin.md) |
+| How do Android applications run? | [Android applications](docs/android-apps.md) · [their windows in the shell](https://github.com/okhsunrog/cheetah-shell/blob/main/docs/0024-android-windows.md) |
+| What would unlocking with a finger take? | [Fingerprint](docs/fingerprint.md) |
 | How does our compositor compare with Catacomb? | [Source comparison and experiments](docs/catacomb-comparison.md) |
 
 ## Repositories
