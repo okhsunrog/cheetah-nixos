@@ -20,7 +20,7 @@ in
   boot.extraModulePackages = extraKernelModules;
   boot.initrd.enable = false;
   # A blank panel must not disconnect a development phone between SSH calls.
-  # The shade can still request GS201 SYS_SLEEP explicitly through logind.
+  # The power menu can still request GS201 SYS_SLEEP explicitly through logind.
   cheetah.sleep.automatic = false;
   cheetah.sleep.mode = "deep";
   boot.loader.grub.enable = false;

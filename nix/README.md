@@ -189,7 +189,7 @@ watcher unit is absent. logind ignores idle and short Power events. Its
 long-press poweroff action is unchanged.
 
 To suspend explicitly, disconnect USB, lift the phone off the pad and tap
-Sleep in the shade. An idle Qi receiver may stay enabled. The shell checks
+Sleep in the power menu. An idle Qi receiver may stay enabled. The shell checks
 the inputs again after panel blanking and uses logind with inhibitors.
 A manual request can interrupt SSH. The optional automatic policy instead
 checks SSH, media, calls and other blockers after the configured delay

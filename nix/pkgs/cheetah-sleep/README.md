@@ -1,7 +1,7 @@
 # Cheetah sleep
 
-On the development phone Power only toggles the display. The shade's
-Sleep button requests system sleep explicitly. Automatic sleep is off.
+On the development phone a short press of Power only toggles the display.
+Sleep in the menu of a held Power key requests system sleep explicitly. Automatic sleep is off.
 
 With the optional automatic policy enabled, after DECON reports
 `panel_asleep=1`, cheetah-auto-sleep waits 30 seconds before asking
@@ -29,7 +29,7 @@ work that must continue, including new call stacks and updates.
     journalctl -b -u cheetah-auto-sleep -u systemd-suspend
 
 The check command reports the first reason and never requests sleep.
-The shade asks logind directly after checking power inputs and panel
+The shell asks logind directly after checking power inputs and panel
 blanking. It honours sleep inhibitors but allows an explicit request
 during SSH. The watcher does not authenticate or lock the user.
 

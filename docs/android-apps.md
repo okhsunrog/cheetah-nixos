@@ -1,10 +1,15 @@
 # Android applications
 
 droidloom (`nix/nixos/android.nix`): a whole Android 17 (ART, system_server) in its own namespaces, over the kernel's binder, as a
-root service. It does not start by itself.
+root service. It does not start by itself: the first icon of an Android application that is tapped starts it, in about 30 s with a
+splash. Settings, Android has a switch to start it with the phone.
 
     droidloomctl start; droidloomctl install app.apk
     droidloomctl launch PACKAGE
+
+Running without an application in front it holds about 800 MB of memory and costs about 50 mW (647 against 597 mW, display on
+and dark, 25 December 2026). How the shell treats its windows is in the shell's
+[docs/0024-android-windows.md](https://github.com/okhsunrog/cheetah-shell/blob/main/docs/0024-android-windows.md).
 
 Until 25 December 2026 apklayer was installed beside it, to compare: Android's native libraries and framework as host processes,
 the application's code converted to run on a JVM, its own userspace binder. It was removed. droidloom starts applications in about
@@ -60,7 +65,8 @@ Five bank and payment applications, to the login screen and no further; every pe
 
 Before a login, know what keeps the data:
 
-- The phone's disk is not encrypted and its screen has no lock.
+- Its files are encrypted since 25 December 2026 ([encryption.md](encryption.md)), with a key that opens by itself at the
+  start of the phone. The screen has a lock if its owner has set a PIN.
 - droidloom's key store is software (`keymint-service.nonsecure`), so an application's keys are files on that disk.
 - droidloom tells applications that this is a Pixel 7 Pro with a verified boot. That is its default, not ours, and not
   true here. A bank may check more after the login.
