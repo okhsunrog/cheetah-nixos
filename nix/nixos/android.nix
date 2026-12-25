@@ -27,5 +27,11 @@ in
     ++ map (name: "L+ /usr/bin/${name} - - - - ${loom}/bin/${name}")
       [ "droidloom-applications" "droidloom-supervisor" "droidloom-wayland" "droidloomctl" ];
   systemd.user.services.droidloom = { enableDefaultPath = false; restartIfChanged = false; };
+  # Only wanted by droidloom upstream: without Android, also after a failed start of it, it asks for
+  # the list of applications every two seconds and logs each refusal.
+  systemd.user.services.droidloom-applications = {
+    overrideStrategy = "asDropin";
+    bindsTo = [ "droidloom.service" ];
+  };
   systemd.services.droidloomd = { path = [ "/run/current-system/sw" ]; restartIfChanged = false; };
 }
