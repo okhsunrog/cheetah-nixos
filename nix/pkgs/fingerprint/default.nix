@@ -63,7 +63,8 @@ rec {
       --replace-fail /usr/lib/omamobile-fp/omamobile-fp-shim.so ${programs}/omamobile-fp-shim.so \
       --replace-fail /usr/lib/omamobile-fp/omamobile-fp-bridge ${programs}/omamobile-fp-bridge \
       --replace-fail /usr/lib/omamobile-fp/omamobile-tipc-probe $out/lib/tipc-probe \
-      --replace-fail /usr/lib/omamobile-fp/props $out/lib/props
+      --replace-fail /usr/lib/omamobile-fp/props $out/lib/props \
+      --replace-fail 'sed -u "s/^/[$name] /"' 'sed -u "/^$/d; /ld.so: object/d; /linker: Warning/d; s/^/[$name] /"'
     substituteInPlace $out/bin/cheetah-finger-ctl --replace-fail /run/omamobile-fp /run/cheetah-finger-hal
     patchShebangs $out
     ! grep -n "/usr/\|/var/lib/omamobile\|/run/omamobile" $out/bin/cheetah-finger-hal | grep -v "^[0-9]*:#"

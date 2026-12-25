@@ -1,6 +1,35 @@
 # Unlocking with a finger on the Pixel 7 Pro
 
-Research, 25 December 2026. Nothing was built, only stage 0 was tried on the phone, nothing from `upstream/` was executed.
+## As built
+
+Since the afternoon of 25 December 2026 it works here too. What follows this section is the research from before; where they differ,
+this one counts.
+
+    cheetah-shell --(/run/cheetah-finger/look.sock)--> cheetah-finger serve --> bridge --> Google's HAL --> Trusty
+                                                          '--(/run/cheetah-keys/pin.sock)--> cheetah-keys --> Titan M2
+
+| Piece | Where |
+|---|---|
+| Google's programs, 148 files from our own CP4A image | `tools/extract-fingerprint-files.sh`, `requireFile` in [nix/pkgs/fingerprint](../nix/pkgs/fingerprint/default.nix) |
+| Omamobile's shim, bridge and runner, with our patch | the same, [nix/patches/fingerprint](../nix/patches/fingerprint) |
+| The service with the rules | [finger/](../finger) |
+| The time of the last right PIN | `/run/cheetah-keys/right-pin`, from [keys/src/serve.rs](../keys/src/serve.rs) |
+| Units, socket, the panel's light, the sensor's node | [nix/nixos/finger.nix](../nix/nixos/finger.nix) |
+| The lock screen, Settings | [0028-finger.md](https://github.com/okhsunrog/cheetah-shell/blob/main/docs/0028-finger.md) of the shell |
+
+What turned out otherwise than expected:
+
+- **Android keeps its fingers and we keep ours**: Trusty has a second store for a second system (4.1).
+- **No kernel patch was needed.** The Rust binder works with the shim. Our kernel makes no binder devices by itself,
+  `cheetah-finger binderfs` does.
+- **The HAL takes many first pictures for partial** (12 of 27 touches in the first trial) and then waits for another touch. The
+  bridge now shows it the same finger again, up to three times, while it lies there.
+- **A swipe over the sensor is not a finger.** The bridge wants a contact that lands on it and rests for 60 ms. It also gives one
+  answer to a contact, so a stranger's finger that stays is one miss.
+- fprintd is not used, nor PAM.
+
+First trial, before that change: enrolled in 29 s, the right finger matched 10 times in 0.29 to 0.30 s after it had come to rest,
+another one was refused 5 times in 0.40 to 0.54 s.
 
 How sure each statement is:
 
