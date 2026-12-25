@@ -36,7 +36,12 @@ CSS
     unzip -tq browser.zip
     mv browser.zip "$out"
   '';
-  firefox = ((pkgs.wrapFirefox.override { ffmpeg_9 = ffmpeg-v4l2; }) pkgs.firefox-unwrapped { }).overrideAttrs (old: {
+  firefox = ((pkgs.wrapFirefox.override { ffmpeg_9 = ffmpeg-v4l2; }) pkgs.firefox-unwrapped {
+    # A file dialog that fits the screen (desktop.nix).
+    extraPrefs = ''
+      defaultPref("widget.use-xdg-desktop-portal.file-picker", 1);
+    '';
+  }).overrideAttrs (old: {
     buildCommand = old.buildCommand + ''
       rm "$out/lib/firefox/browser/omni.ja"
       cp ${phoneBrowserChrome} "$out/lib/firefox/browser/omni.ja"

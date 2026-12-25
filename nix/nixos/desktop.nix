@@ -31,6 +31,11 @@ in
   programs.dconf.profiles.user.databases = [ {
     settings."org/gnome/desktop/interface".color-scheme = "prefer-dark";
   } ];
+  # GTK 3, and with it Firefox, does not ask.
+  environment.etc."xdg/gtk-3.0/settings.ini".text = ''
+    [Settings]
+    gtk-application-prefer-dark-theme=1
+  '';
   # GTK's own file dialog is wider than the screen; Phosh's is made for one.
   xdg.portal.config.cheetah."org.freedesktop.impl.portal.FileChooser" = [ "phosh" ];
 
