@@ -112,7 +112,7 @@ in
         # They are root in a chroot, which alone would hold nobody. No network, no files but their own, these devices only.
         StateDirectory = "cheetah-finger";
         StateDirectoryMode = "0700";
-        RuntimeDirectory = "cheetah-finger-hal";
+        RuntimeDirectory = [ "cheetah-finger-hal" "cheetah-finger-hal-ui" ];
         # In it the runner notes that Trusty's storage has run in this boot.
         RuntimeDirectoryPreserve = true;
         ProtectSystem = "strict";
@@ -135,7 +135,7 @@ in
         DevicePolicy = "closed";
         DeviceAllow = [
           "/dev/trusty-ipc-dev0 rw" "/dev/trusty-log0 r" "/dev/goodix_fp rw" "/dev/cheetah-rpmb rw" "/dev/dma_heap/system rw"
-          "/dev/input/touchscreen r" "char-binder rwm"
+          "/dev/input/touchscreen r" "char-rust_binder rwm"
           # persist is compared with its copy at every start.
           "block-sd r"
         ];
