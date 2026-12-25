@@ -9,7 +9,7 @@ let
   keys = lib.splitString "\n" (lib.removeSuffix "\n" (builtins.readFile ../keys/authorized_keys));
 in
 {
-  imports = [ ./powerd.nix ./sleep.nix ./device.nix ./thermal.nix ./rootfs-image.nix ./boot-success.nix ./hardware.nix ./phosh.nix ./audio.nix ./sensors.nix ./browser.nix ./camera.nix ./haptics.nix ];
+  imports = [ ./powerd.nix ./sleep.nix ./device.nix ./thermal.nix ./rootfs-image.nix ./boot-success.nix ./hardware.nix ./phosh.nix ./audio.nix ./sensors.nix ./browser.nix ./camera.nix ./haptics.nix ./desktop.nix ];
 
   system.stateVersion = "26.05";
   nixpkgs.hostPlatform = "aarch64-linux";
