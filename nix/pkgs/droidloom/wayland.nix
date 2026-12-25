@@ -3,17 +3,17 @@
 { lib, rustPlatform, fetchFromGitHub, pkg-config, libgbm, libxkbcommon, wayland }:
 
 let
-  rev = "d2ceea0fa630261c8dfeb95ca2d2813c90ba8593"; # as release.json
+  rev = "e5746b5f399f56400b50ef8250396c2a86cbbc8f"; # as release.json
   src = fetchFromGitHub {
     owner = "denialwm";
     repo = "droidloom";
     inherit rev;
-    hash = "sha256-O8iFderkoSaF9kcfyxmCgegQupFu3Hk8QQ9iW5VHdk0=";
+    hash = "sha256-4rKOIQ1yaIbwTapTVYND5KpEyXgv/yzQ/1t4+bmHvLo=";
   };
 in
 rustPlatform.buildRustPackage {
   pname = "droidloom-wayland";
-  version = "0-unstable-2026-12-23";
+  version = "0-unstable-2026-12-24";
   inherit src;
   patches = [ ../../patches/droidloom/0001-unmapped-refresh.patch ];
   cargoLock.lockFile = "${src}/Cargo.lock";

@@ -97,6 +97,8 @@
               enable = true;
               user = "okhsunrog";
               package = cheetah-shell.packages.${build}.phone;
+              # Checked by cheetah-keys (nixos/keys.nix).
+              pinSocket = "/run/cheetah-keys/pin.sock";
             };
             systemd.services.cheetah-shell.serviceConfig.WorkingDirectory = "~";
           }

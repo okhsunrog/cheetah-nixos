@@ -1,6 +1,6 @@
 # Droidloom's released aarch64 packages (Arch Linux ARM), with their programs linked to Nix's
 # libraries: packaging/nixos/package.nix of the project, which covers x86_64 only.
-# release.json: the packages of its commit d2ceea0fa ("Package release 71"). They were checked
+# release.json: the packages of its commit e5746b5f3 ("Package release 73"). They were checked
 # against the project's signing key AE4108FA5E91E26BE0EE331E0F5B3AD16E023091.
 { lib, stdenv, fetchurl, autoPatchelfHook, coreutils, libarchive, libdrm, libgbm, libgcc
 , libxkbcommon, pipewire, systemd, vulkan-loader, wayland, droidloom-wayland }:
@@ -53,6 +53,11 @@ stdenv.mkDerivation {
       [ -f "$f" ] || continue
       sed -i "s|/usr/bin/systemctl|${systemd}/bin/systemctl|g; s|/usr/bin/env|${coreutils}/bin/env|g; s|/usr/bin/|$out/bin/|g" "$f"
     done
+    # Windows of a phone: they open over the whole work area, and an application that hides the bars
+    # goes full screen. The file is where `droidloomctl start` puts its own default, "desktop".
+    substituteInPlace $out/lib/systemd/user/droidloom.service \
+      --replace-fail DROIDLOOM_MODE=desktop DROIDLOOM_MODE=mobile \
+      --replace-fail "EnvironmentFile=-%t/droidloom/session.env" ""
     runHook postInstall
   '';
   postFixup = ''
